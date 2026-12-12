@@ -1,6 +1,26 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 app = FastAPI(title="Task API", version="1.0")
+
+tasks = [
+    {"id": 1, "title": "Estudiar Python", "done": False},
+    {"id": 2, "title": "Crear mi primera API", "done": False},
+    {"id": 3, "title": "Leer la consigna", "done": True},
+]
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request: Request, exc: StarletteHTTPException):
+    return JSONResponse({"error": str(exc.detail)}, status_code=exc.status_code)
+
+
+def find_task(task_id: int):
+    for task in tasks:
+        if task["id"] == task_id:
+            return task
+    raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
 
 
 @app.get("/")
@@ -11,3 +31,13 @@ async def root():
 @app.get("/health")
 async def health():
     return {"status": "ok"}
+
+
+@app.get("/tasks")
+async def list_tasks():
+    return tasks
+
+
+@app.get("/tasks/{task_id}")
+async def get_task(task_id: int):
+    return find_task(task_id)
