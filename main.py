@@ -5,4 +5,9 @@ app = FastAPI(title="Task API", version="1.0")
 
 @app.get("/")
 async def root():
-    return {"message": "Hola, mi servidor funciona"}
+    return {"name": "Task API", "version": "1.0", "endpoints": ["/tasks"]}
+
+
+@app.get("/health")
+async def health():
+    return {"status": "ok"}
