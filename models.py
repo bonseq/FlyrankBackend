@@ -1,6 +1,16 @@
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+class Task(BaseModel):
+    id: int
+    title: str
+    done: bool
+
+
+class Error(BaseModel):
+    error: str
+
+
 class TaskCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     title: str = Field(strict=True, min_length=1, examples=["Comprar leche"])
