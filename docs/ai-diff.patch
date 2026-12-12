@@ -1,0 +1,138 @@
+diff --git a/main.py b/ai-version/main.py
+index 30a826e..c2e9c83 100644
+--- a/main.py
++++ b/ai-version/main.py
+@@ -0,0 +1 @@
++"""Revancha de IA autocontenida. Arrancar desde la raíz con --app-dir ai-version."""
+@@ -2 +2,0 @@ from fastapi import FastAPI, HTTPException, Request, Response
+-from fastapi.responses import JSONResponse
+@@ -4,0 +5,2 @@ from fastapi.openapi.utils import get_openapi
++from fastapi.responses import JSONResponse
++from pydantic import BaseModel, ConfigDict, Field, model_validator
+@@ -7 +8,0 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
+-from models import Error, Task, TaskCreate, TaskUpdate
+@@ -9,5 +10,3 @@ from models import Error, Task, TaskCreate, TaskUpdate
+-app = FastAPI(
+-    title="Task API", version="1.0",
+-    description="API de tareas pendientes. Los datos se guardan en memoria y se pierden al reiniciar.",
+-    responses={400: {"model": Error}, 404: {"model": Error}},
+-)
++class Input(BaseModel):
++    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
++    title: str = Field(min_length=1, strict=True)
+@@ -16,10 +15,17 @@ app = FastAPI(
+-def custom_openapi():
+-    """Documentar 400 en lugar del 422 que FastAPI añade por defecto."""
+-    if app.openapi_schema is None:
+-        schema = get_openapi(title=app.title, version=app.version,
+-                             description=app.description, routes=app.routes)
+-        for path in schema["paths"].values():
+-            for operation in path.values():
+-                operation.get("responses", {}).pop("422", None)
+-        app.openapi_schema = schema
+-    return app.openapi_schema
++class Patch(Input):
++    title: str | None = Field(None, min_length=1, strict=True)
++    done: bool | None = Field(None, strict=True)
++
++    @model_validator(mode="after")
++    def check(self):
++        changes = self.model_dump(exclude_unset=True)
++        if not changes or any(v is None for v in changes.values()):
++            raise ValueError("Send non-null title and/or done")
++        return self
++
++
++class Task(BaseModel):
++    id: int
++    title: str
++    done: bool
++
+@@ -26,0 +33,2 @@ def custom_openapi():
++class Error(BaseModel):
++    error: str
+@@ -28 +35,0 @@ def custom_openapi():
+-app.openapi = custom_openapi
+@@ -29,0 +37 @@ app.openapi = custom_openapi
++app = FastAPI(title="Task API", version="1.0", responses={400: {"model": Error}, 404: {"model": Error}})
+@@ -35 +43 @@ tasks = [
+-next_id = 4
++counter = 4
+@@ -39,4 +47,2 @@ next_id = 4
+-async def validation_error(request: Request, exc: RequestValidationError):
+-    error = exc.errors()[0]
+-    location = ".".join(str(part) for part in error["loc"])
+-    return JSONResponse({"error": f"{location}: {error['msg']}"}, status_code=400)
++async def invalid(request: Request, exc: RequestValidationError):
++    return JSONResponse({"error": str(exc.errors()[0]["msg"])}, status_code=400)
+@@ -46 +52 @@ async def validation_error(request: Request, exc: RequestValidationError):
+-async def http_error(request: Request, exc: StarletteHTTPException):
++async def missing(request: Request, exc: StarletteHTTPException):
+@@ -50,5 +56,5 @@ async def http_error(request: Request, exc: StarletteHTTPException):
+-def find_task(task_id: int):
+-    for task in tasks:
+-        if task["id"] == task_id:
+-            return task
+-    raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
++def find(task_id):
++    task = next((t for t in tasks if t["id"] == task_id), None)
++    if task is None:
++        raise HTTPException(404, f"Task {task_id} not found")
++    return task
+@@ -57 +63 @@ def find_task(task_id: int):
+-@app.get("/", summary="Información de la API", description="Devuelve el nombre, la versión y el recurso principal.")
++@app.get("/", description="Describe la API.")
+@@ -62 +68 @@ async def root():
+-@app.get("/health", summary="Estado del servidor", description="Comprueba que el servidor está encendido.")
++@app.get("/health", description="Comprueba el estado del servidor.")
+@@ -67,2 +73,2 @@ async def health():
+-@app.get("/tasks", response_model=list[Task], summary="Listar tareas", description="Devuelve las tareas guardadas en memoria.")
+-async def list_tasks():
++@app.get("/tasks", response_model=list[Task], description="Lista todas las tareas en memoria.")
++async def listing():
+@@ -72,3 +78,3 @@ async def list_tasks():
+-@app.get("/tasks/{task_id}", response_model=Task, summary="Consultar una tarea", description="Busca por id; devuelve 404 si no existe.")
+-async def get_task(task_id: int):
+-    return find_task(task_id)
++@app.get("/tasks/{task_id}", response_model=Task, description="Consulta una tarea o devuelve 404.")
++async def reading(task_id: int):
++    return find(task_id)
+@@ -77,5 +83,5 @@ async def get_task(task_id: int):
+-@app.post("/tasks", status_code=201, response_model=Task, summary="Crear una tarea", description="Asigna un id nuevo y done=false. El título debe ser texto no vacío.")
+-async def create_task(body: TaskCreate):
+-    global next_id
+-    task = {"id": next_id, "title": body.title, "done": False}
+-    next_id += 1
++@app.post("/tasks", status_code=201, response_model=Task, description="Crea con título obligatorio e id creciente.")
++async def creating(body: Input):
++    global counter
++    task = {"id": counter, "title": body.title, "done": False}
++    counter += 1
+@@ -86,3 +92,3 @@ async def create_task(body: TaskCreate):
+-@app.put("/tasks/{task_id}", response_model=Task, summary="Modificar una tarea", description="Actualiza title y/o done. Los campos omitidos mantienen su valor. Un cuerpo vacío devuelve 400.")
+-async def update_task(task_id: int, body: TaskUpdate):
+-    task = find_task(task_id)
++@app.put("/tasks/{task_id}", response_model=Task, description="Modifica title y/o done; valida tipos y cuerpo vacío.")
++async def updating(task_id: int, body: Patch):
++    task = find(task_id)
+@@ -93,3 +99,3 @@ async def update_task(task_id: int, body: TaskUpdate):
+-@app.delete("/tasks/{task_id}", status_code=204, summary="Eliminar una tarea", description="Elimina por id y devuelve 204 sin cuerpo; si no existe, 404.")
+-async def delete_task(task_id: int):
+-    tasks.remove(find_task(task_id))
++@app.delete("/tasks/{task_id}", status_code=204, description="Borra una tarea sin devolver contenido.")
++async def deleting(task_id: int):
++    tasks.remove(find(task_id))
+@@ -96,0 +103,13 @@ async def delete_task(task_id: int):
++
++
++def schema():
++    if app.openapi_schema is None:
++        spec = get_openapi(title=app.title, version=app.version, routes=app.routes)
++        for path in spec["paths"].values():
++            for operation in path.values():
++                operation["responses"].pop("422", None)
++        app.openapi_schema = spec
++    return app.openapi_schema
++
++
++app.openapi = schema

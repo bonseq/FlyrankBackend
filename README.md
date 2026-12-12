@@ -175,6 +175,75 @@ Leer [la guía paso a paso](docs/GUIA.md) para entender el código y practicar c
 - La reflexión personal y el prompt propio de la etapa 7 deben ser escritos por el
   estudiante después de comprender y revisar el código.
 
+## AI vs me — comparación asistida
+
+Esta es una comparación **ilustrativa entre implementaciones generadas por IA**.
+La versión principal también fue construida por Codex; no corresponde afirmar que
+el estudiante escribió manualmente una de ellas. Los prompts fueron redactados por
+Codex y están completos en [ai-version/PROMPTS.md](ai-version/PROMPTS.md).
+El estudiante debe añadir su propio prompt y reflexión para completar la parte
+personal que exige la consigna.
+
+La primera variante está en `ai-version/initial.py`. La revancha está en
+`ai-version/main.py`; ambas quedan separadas de `main.py` y no lo reemplazan.
+
+Con la misma batería de 31 pruebas, la variante inicial pasó **1** y falló **30**;
+la corregida pasó **31 de 31**. Los registros están en
+[docs/ai-initial-tests.txt](docs/ai-initial-tests.txt) y
+[docs/ai-rematch-tests.txt](docs/ai-rematch-tests.txt).
+
+| Diferencia comprobada | Variante inicial | Principal y revancha |
+|---|---|---|
+| Título ausente | 422 | 400 con error JSON |
+| Título vacío o solo espacios | Lo acepta | Lo rechaza con 400 |
+| Id desconocido | Clave `detail` | Clave `error` |
+| `PUT {}` | Devuelve 200 sin cambios | Devuelve 400 |
+| `done: "false"` | Convierte texto a booleano | Rechaza el tipo incorrecto |
+| Crear después de borrar el último id | Reutiliza el id | Usa un contador creciente |
+| Documentación | Sin descripciones, con 422 por defecto | Descripciones y códigos reales |
+
+**Qué resultó mejor o más simple en la variante breve:** reúne todo en un archivo
+y usa `next(...)` para localizar una tarea sin escribir un bucle explícito. La
+principal separa modelos y rutas para facilitar el aprendizaje; la revancha mantiene
+esa búsqueda con `next` y añade las validaciones. Menos líneas no garantizan que
+se cumplan las reglas, como muestran las pruebas.
+
+**Qué ignoró o hizo mal respecto del primer prompt:** el prompt pedía solamente
+un título, por lo que aceptar `done` adicional silenciosamente no ayuda a detectar
+errores del cliente. También interpretó que modificar una tarea podía no modificar
+nada y que `null` podía reemplazar sus valores: son decisiones incompatibles con
+el contrato concreto que después verificamos.
+
+**Qué olvidó especificar el primer prompt:** el 400 exacto, la clave `error`,
+los títulos vacíos, los tipos estrictos, los campos extra y los ids no reutilizables.
+La variante eligió los valores de FastAPI/Pydantic y calcular `max(id)+1`.
+
+**Revancha:** el segundo prompt hizo explícitas esas reglas y la variante corregida
+pasó las mismas 31 pruebas sin modificar la aplicación principal.
+
+Para repetir las comprobaciones desde la raíz:
+
+```bash
+TASK_API_MODULE=ai-version/initial.py .venv/bin/python -m pytest -q
+TASK_API_MODULE=ai-version/main.py .venv/bin/python -m pytest -q
+git diff --no-index main.py ai-version/main.py
+```
+
+El primer comando falla deliberadamente porque conserva la variante defectuosa.
+`git diff --no-index` devuelve código 1 cuando encuentra diferencias; eso es normal.
+
+Para arrancar la revancha sin interferir con el servidor principal:
+
+```bash
+.venv/bin/python -m uvicorn main:app --app-dir ai-version --port 8002
+```
+
+Abrir `http://localhost:8002/docs`. El diff está guardado en
+[docs/ai-diff.patch](docs/ai-diff.patch).
+
+La revancha también pasó el ciclo real con curl en el puerto 8002;
+la salida está en [docs/ai-curl-output.txt](docs/ai-curl-output.txt).
+
 ## Referencias
 
 - [Primeros pasos de FastAPI](https://fastapi.tiangolo.com/tutorial/first-steps/)

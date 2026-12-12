@@ -1,15 +1,20 @@
 """Ejecuta el ciclo CRUD con curl -i contra el servidor real."""
 import json
+import argparse
 import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser()
+parser.add_argument("--base-url", default="http://127.0.0.1:8000")
+parser.add_argument("--output", default="docs/curl-output.txt")
+options = parser.parse_args()
 transcript = []
 
 
 def call(method, path, expected, body=None):
     args = ["curl", "-sS", "-i", "--max-time", "10", "-X", method,
-            f"http://127.0.0.1:8000{path}"]
+            f"{options.base_url}{path}"]
     if body is not None:
         args += ["-H", "Content-Type: application/json", "-d", json.dumps(body)]
     result = subprocess.run(args, capture_output=True, text=True, check=True).stdout
@@ -37,4 +42,4 @@ call("POST", "/tasks", 400, {})
 call("PUT", "/tasks/1", 400, {})
 call("PUT", "/tasks/99", 404, {"done": True})
 call("DELETE", "/tasks/99", 404)
-(ROOT / "docs/curl-output.txt").write_text("\n".join(transcript), encoding="utf-8")
+(ROOT / options.output).write_text("\n".join(transcript), encoding="utf-8")

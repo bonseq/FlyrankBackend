@@ -1,0 +1,202 @@
+.FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                                          [100%]
+=================================== FAILURES ===================================
+______________________________ test_complete_crud ______________________________
+tests/test_contract.py:30: in test_complete_crud
+    assert client("POST", "/tasks", json={"title": "Nueva"}).json()["id"] > task["id"]
+E   assert 4 > 4
+_____________________________ test_unknown_id[GET] _____________________________
+tests/test_contract.py:38: in test_unknown_id
+    assert r.json() == {"error": "Task 99 not found"}
+E   AssertionError: assert {'detail': 'T...99 not found'} == {'error': 'Task 99 not found'}
+E
+E     Left contains 1 more item:
+E     {'detail': 'Task 99 not found'}
+E     Right contains 1 more item:
+E     {'error': 'Task 99 not found'}
+E     Use -v to get more diff
+_____________________________ test_unknown_id[PUT] _____________________________
+tests/test_contract.py:38: in test_unknown_id
+    assert r.json() == {"error": "Task 99 not found"}
+E   AssertionError: assert {'detail': 'T...99 not found'} == {'error': 'Task 99 not found'}
+E
+E     Left contains 1 more item:
+E     {'detail': 'Task 99 not found'}
+E     Right contains 1 more item:
+E     {'error': 'Task 99 not found'}
+E     Use -v to get more diff
+___________________________ test_unknown_id[DELETE] ____________________________
+tests/test_contract.py:38: in test_unknown_id
+    assert r.json() == {"error": "Task 99 not found"}
+E   AssertionError: assert {'detail': 'T...99 not found'} == {'error': 'Task 99 not found'}
+E
+E     Left contains 1 more item:
+E     {'detail': 'Task 99 not found'}
+E     Right contains 1 more item:
+E     {'error': 'Task 99 not found'}
+E     Use -v to get more diff
+___________________________ test_invalid_post[body0] ___________________________
+tests/test_contract.py:47: in test_invalid_post
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (422 == 400)
+E    +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+___________________________ test_invalid_post[body1] ___________________________
+tests/test_contract.py:47: in test_invalid_post
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (201 == 400)
+E    +  where 201 = <Response [201 Created]>.status_code
+___________________________ test_invalid_post[body2] ___________________________
+tests/test_contract.py:47: in test_invalid_post
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (201 == 400)
+E    +  where 201 = <Response [201 Created]>.status_code
+___________________________ test_invalid_post[body3] ___________________________
+tests/test_contract.py:47: in test_invalid_post
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (422 == 400)
+E    +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+___________________________ test_invalid_post[body4] ___________________________
+tests/test_contract.py:47: in test_invalid_post
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (422 == 400)
+E    +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+___________________________ test_invalid_post[body5] ___________________________
+tests/test_contract.py:47: in test_invalid_post
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (422 == 400)
+E    +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+___________________________ test_invalid_post[body6] ___________________________
+tests/test_contract.py:47: in test_invalid_post
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (422 == 400)
+E    +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+___________________________ test_invalid_post[texto] ___________________________
+tests/test_contract.py:47: in test_invalid_post
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (422 == 400)
+E    +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+___________________________ test_invalid_post[body8] ___________________________
+tests/test_contract.py:47: in test_invalid_post
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (201 == 400)
+E    +  where 201 = <Response [201 Created]>.status_code
+___________________________ test_invalid_post[body9] ___________________________
+tests/test_contract.py:47: in test_invalid_post
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (201 == 400)
+E    +  where 201 = <Response [201 Created]>.status_code
+___________________________ test_invalid_put[body0] ____________________________
+tests/test_contract.py:57: in test_invalid_put
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (200 == 400)
+E    +  where 200 = <Response [200 OK]>.status_code
+___________________________ test_invalid_put[body1] ____________________________
+tests/test_contract.py:57: in test_invalid_put
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (200 == 400)
+E    +  where 200 = <Response [200 OK]>.status_code
+___________________________ test_invalid_put[body2] ____________________________
+tests/test_contract.py:57: in test_invalid_put
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (200 == 400)
+E    +  where 200 = <Response [200 OK]>.status_code
+___________________________ test_invalid_put[body3] ____________________________
+tests/test_contract.py:57: in test_invalid_put
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (200 == 400)
+E    +  where 200 = <Response [200 OK]>.status_code
+___________________________ test_invalid_put[body4] ____________________________
+tests/test_contract.py:57: in test_invalid_put
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (422 == 400)
+E    +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+___________________________ test_invalid_put[body5] ____________________________
+tests/test_contract.py:57: in test_invalid_put
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (200 == 400)
+E    +  where 200 = <Response [200 OK]>.status_code
+___________________________ test_invalid_put[body6] ____________________________
+tests/test_contract.py:57: in test_invalid_put
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (200 == 400)
+E    +  where 200 = <Response [200 OK]>.status_code
+___________________________ test_invalid_put[body7] ____________________________
+tests/test_contract.py:57: in test_invalid_put
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (200 == 400)
+E    +  where 200 = <Response [200 OK]>.status_code
+___________________________ test_invalid_put[body8] ____________________________
+tests/test_contract.py:57: in test_invalid_put
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (200 == 400)
+E    +  where 200 = <Response [200 OK]>.status_code
+___________________________ test_invalid_put[body9] ____________________________
+tests/test_contract.py:57: in test_invalid_put
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (200 == 400)
+E    +  where 200 = <Response [200 OK]>.status_code
+___________________________ test_invalid_put[body10] ___________________________
+tests/test_contract.py:57: in test_invalid_put
+    assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E   assert (422 == 400)
+E    +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+_________________ test_missing_and_malformed_body[POST-/tasks] _________________
+tests/test_contract.py:65: in test_missing_and_malformed_body
+    assert r.status_code == 400 and "error" in r.json()
+E   assert (422 == 400)
+E    +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+________________ test_missing_and_malformed_body[PUT-/tasks/1] _________________
+tests/test_contract.py:65: in test_missing_and_malformed_body
+    assert r.status_code == 400 and "error" in r.json()
+E   assert (422 == 400)
+E    +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+________________________ test_trim_and_combined_update _________________________
+tests/test_contract.py:69: in test_trim_and_combined_update
+    assert client("POST", "/tasks", json={"title": "  Comprar pan  "}).json()["title"] == "Comprar pan"
+E   AssertionError: assert '  Comprar pan  ' == 'Comprar pan'
+E
+E     - Comprar pan
+E     +   Comprar pan
+E     ? ++           ++
+____________________________ test_swagger_contract _____________________________
+tests/test_contract.py:83: in test_swagger_contract
+    assert operation.get("description")
+E   AssertionError: assert None
+E    +  where None = <built-in method get of dict object at 0x701e6bd4da00>('description')
+E    +    where <built-in method get of dict object at 0x701e6bd4da00> = {'summary': 'Root', 'operationId': 'root__get', 'responses': {'200': {'description': 'Successful Response', 'content': {'application/json': {'schema': {}}}}}}.get
+_____________________________ test_non_numeric_id ______________________________
+tests/test_contract.py:91: in test_non_numeric_id
+    assert r.status_code == 400 and "error" in r.json()
+E   assert (422 == 400)
+E    +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+=========================== short test summary info ============================
+FAILED tests/test_contract.py::test_complete_crud - assert 4 > 4
+FAILED tests/test_contract.py::test_unknown_id[GET] - AssertionError: assert ...
+FAILED tests/test_contract.py::test_unknown_id[PUT] - AssertionError: assert ...
+FAILED tests/test_contract.py::test_unknown_id[DELETE] - AssertionError: asse...
+FAILED tests/test_contract.py::test_invalid_post[body0] - assert (422 == 400)
+FAILED tests/test_contract.py::test_invalid_post[body1] - assert (201 == 400)
+FAILED tests/test_contract.py::test_invalid_post[body2] - assert (201 == 400)
+FAILED tests/test_contract.py::test_invalid_post[body3] - assert (422 == 400)
+FAILED tests/test_contract.py::test_invalid_post[body4] - assert (422 == 400)
+FAILED tests/test_contract.py::test_invalid_post[body5] - assert (422 == 400)
+FAILED tests/test_contract.py::test_invalid_post[body6] - assert (422 == 400)
+FAILED tests/test_contract.py::test_invalid_post[texto] - assert (422 == 400)
+FAILED tests/test_contract.py::test_invalid_post[body8] - assert (201 == 400)
+FAILED tests/test_contract.py::test_invalid_post[body9] - assert (201 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body0] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body1] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body2] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body3] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body4] - assert (422 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body5] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body6] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body7] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body8] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body9] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body10] - assert (422 == 400)
+FAILED tests/test_contract.py::test_missing_and_malformed_body[POST-/tasks]
+FAILED tests/test_contract.py::test_missing_and_malformed_body[PUT-/tasks/1]
+FAILED tests/test_contract.py::test_trim_and_combined_update - AssertionError...
+FAILED tests/test_contract.py::test_swagger_contract - AssertionError: assert...
+FAILED tests/test_contract.py::test_non_numeric_id - assert (422 == 400)
+30 failed, 1 passed in 0.32s
