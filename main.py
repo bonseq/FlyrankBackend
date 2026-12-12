@@ -1,9 +1,9 @@
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from models import TaskCreate
+from models import TaskCreate, TaskUpdate
 
 app = FastAPI(title="Task API", version="1.0")
 
@@ -61,3 +61,16 @@ async def create_task(body: TaskCreate):
     next_id += 1
     tasks.append(task)
     return task
+
+
+@app.put("/tasks/{task_id}")
+async def update_task(task_id: int, body: TaskUpdate):
+    task = find_task(task_id)
+    task.update(body.model_dump(exclude_unset=True))
+    return task
+
+
+@app.delete("/tasks/{task_id}", status_code=204)
+async def delete_task(task_id: int):
+    tasks.remove(find_task(task_id))
+    return Response(status_code=204)
