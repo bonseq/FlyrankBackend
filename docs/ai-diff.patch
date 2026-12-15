@@ -1,0 +1,100 @@
+diff --git a/compose.yaml b/ai-version/a3-postgres/initial/compose.yaml
+index 2bd0d16..224e64b 100644
+--- a/compose.yaml
++++ b/ai-version/a3-postgres/initial/compose.yaml
+@@ -1,47 +1,17 @@
+ services:
+   db:
+-    image: postgres:16-alpine
++    image: postgres:16
+     environment:
+-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+-      POSTGRES_DB: ${POSTGRES_DB:-tasks}
++      POSTGRES_PASSWORD: postgres
++      POSTGRES_DB: tasks
+     ports:
+-      - "${POSTGRES_PORT:-5432}:5432"
+-    volumes:
+-      - taskdata:/var/lib/postgresql/data
+-    healthcheck:
+-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-tasks}"]
+-      interval: 3s
+-      timeout: 3s
+-      retries: 10
+-
+-  redis:
+-    image: redis:7-alpine
+-    ports:
+-      - "${REDIS_PORT:-6379}:6379"
+-    healthcheck:
+-      test: ["CMD", "redis-cli", "ping"]
+-      interval: 3s
+-      timeout: 3s
+-      retries: 10
++      - "5432:5432"
+ 
+   api:
+     build: .
+     ports:
+-      - "${API_PORT:-8000}:8000"
++      - "8000:8000"
+     environment:
+-      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-tasks}
+-      REDIS_URL: redis://redis:6379/0
++      DATABASE_URL: postgresql://postgres:postgres@db:5432/tasks
+     depends_on:
+-      db:
+-        condition: service_healthy
+-      redis:
+-        condition: service_healthy
+-    healthcheck:
+-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)"]
+-      interval: 5s
+-      timeout: 3s
+-      retries: 10
+-
+-volumes:
+-  taskdata:
++      - db
+diff --git a/Dockerfile b/ai-version/a3-postgres/initial/Dockerfile
+index 60b0a59..37f2008 100644
+--- a/Dockerfile
++++ b/ai-version/a3-postgres/initial/Dockerfile
+@@ -1,32 +1,6 @@
+-# Multi-stage Dockerfile: install dependencies in a builder stage, then copy
+-# only the clean virtualenv and application files into a slim runtime image.
+-FROM python:3.12-slim AS builder
+-
+-WORKDIR /build
+-RUN python -m venv /opt/venv
+-ENV PATH="/opt/venv/bin:$PATH"
+-
+-COPY requirements.txt .
+-RUN pip install --no-cache-dir -r requirements.txt \
+-    && pip uninstall -y pip setuptools wheel 2>/dev/null || true \
+-    && find /opt/venv -type d -name "__pycache__" -exec rm -rf {} +
+-
+-
+-FROM python:3.12-slim AS runtime
+-
+-ENV PYTHONDONTWRITEBYTECODE=1 \
+-    PYTHONUNBUFFERED=1 \
+-    PATH="/opt/venv/bin:$PATH"
+-
+-# Remove system pip from runtime image to keep the final image smaller.
+-RUN rm -rf /usr/local/lib/python3.12/ensurepip /usr/local/lib/python3.12/site-packages/pip* /usr/local/bin/pip* \
+-    && adduser --disabled-password --gecos "" appuser
+-
++FROM python:3.12
+ WORKDIR /app
+-COPY --from=builder /opt/venv /opt/venv
+-COPY main.py database.py models.py ./
+-COPY sql ./sql
+-
+-USER appuser
+-EXPOSE 8000
++COPY requirements.txt .
++RUN pip install -r requirements.txt
++COPY main.py .
+ CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

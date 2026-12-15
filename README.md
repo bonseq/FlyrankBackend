@@ -194,6 +194,32 @@ All tests run against a disposable `tasks_test` PostgreSQL database (created aut
 
 `tests/test_contract.py` only speaks HTTP. Those exact 31 tests passed against a Python list (A1), against SQLite (A2), and now against containerized PostgreSQL (A3) without modifying a single assertion. Keeping all SQL behind one repository module (`database.py`) isolates the rest of the application from how and where rows are stored.
 
+## AI vs me (Stage 6 — containerized PostgreSQL rematch)
+
+Both AI-generated stacks live quarantined in `ai-version/a3-postgres/` (`initial/` and `rematch/`) so the staged submission (`main.py`, `database.py`, `Dockerfile`, `compose.yaml`) stays untouched. Full prompts are in [ai-version/a3-postgres/PROMPTS.md](ai-version/a3-postgres/PROMPTS.md) and the `compose.yaml` / `Dockerfile` diff is in [docs/ai-diff.patch](docs/ai-diff.patch).
+
+### Full initial prompt
+
+> Containerize a Python FastAPI task CRUD API backed by PostgreSQL using `psycopg`. Create the `tasks` table automatically (`id`, `title`, `done`) if it is missing and seed three example tasks only when the table is empty. Keep all endpoints (`GET /`, `GET /health`, `GET /tasks`, `GET /tasks/{task_id}`, `POST /tasks` returning 201, `PUT /tasks/{task_id}` returning 200, and `DELETE /tasks/{task_id}` returning 204 with empty body), using parameterized queries (`%s`). Return 400 on invalid input and 404 when a task id does not exist. Provide a `Dockerfile` and `compose.yaml` so `docker compose up` starts the API and PostgreSQL together with data persistence.
+
+### Concrete differences found (`pytest` + `git diff --no-index`)
+
+Against the same 41 HTTP contract + PostgreSQL persistence tests, `initial/main.py` got **13 passed / 28 failed** ([docs/ai-initial-tests.txt](docs/ai-initial-tests.txt)), while the rematch `rematch/main.py` got **41 passed / 0 failed** ([docs/ai-rematch-tests.txt](docs/ai-rematch-tests.txt)):
+
+| Area | `ai-version/a3-postgres/initial/` | Main stack & `rematch/` |
+|---|---|---|
+| Secrets in `compose.yaml` | Hardcodes `POSTGRES_PASSWORD: postgres` and `DATABASE_URL` in Git | Reads `${POSTGRES_PASSWORD:?...}` from git-ignored `.env` |
+| Persistence volume | **Forgot `volumes:` on `db`** — `docker compose down` destroys all tasks | Named volume `taskdata:/var/lib/postgresql/data` |
+| Startup ordering | `depends_on: [db]` without healthcheck (race before Postgres accepts connections) | `pg_isready` healthcheck + `condition: service_healthy` |
+| Docker image | Full `python:3.12` (~1 GB) running as `root`, single-stage | Multi-stage `python:3.12-slim` (`214 MB`), non-root `appuser` |
+| Concurrency & locking | `async def` calling blocking `psycopg`; unguarded seed & `PUT` | Plain `def` routes; `pg_advisory_xact_lock` seed; `SELECT ... FOR UPDATE` |
+| HTTP error contract | Returns `422` and `{"detail": ...}`; accepts `PUT {}` and string booleans | Returns `400` / `404` with `{"error": ...}`, strips `422` from OpenAPI |
+
+- **What the AI did better:** `initial/main.py` initialized Postgres inside FastAPI's `@asynccontextmanager` `lifespan` hook instead of at module import time, avoiding network I/O on `import main`.
+- **What it got wrong or quietly ignored:** It omitted the named Postgres volume despite being asked for persistence, hardcoded `POSTGRES_PASSWORD: postgres` directly in `compose.yaml`, skipped the `pg_isready` healthcheck, used the full `python:3.12` base image as root, kept `async def` around blocking `psycopg` calls, and left FastAPI's default `422` / `detail` errors.
+- **What the initial prompt forgot to specify:** It did not explicitly name `.env` substitution (`${POSTGRES_PASSWORD:?...}`), `condition: service_healthy`, a multi-stage non-root `Dockerfile`, `pg_advisory_xact_lock` / `FOR UPDATE`, `def` handlers, or the exact `400` / `{"error": ...}` contract — so the AI silently chose unsafe defaults.
+- **Rematch:** Spelling out `.env`-only secrets, a named volume, `service_healthy`, multi-stage non-root Docker build, transactional locking, and the strict `400`/`error` contract fixed every compose/Docker defect and lifted the test score from **13/41 to 41/41**.
+
 ## Previous assignment history
 
 - **Assignment 1 (in-memory):** [docs/a1/](docs/a1/) and [ai-version/a1-in-memory/](ai-version/a1-in-memory/).
