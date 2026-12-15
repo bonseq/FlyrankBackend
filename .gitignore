@@ -10,3 +10,6 @@ __pycache__/
 tasks.db
 tasks.db-journal
 task.db
+# Local reference PDFs (kept outside Git)
+Capstone — Social Media Studio - 10x Solution Live Capstone.pdf
+Task_API_Explanation_EN.pdf
