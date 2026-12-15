@@ -1,0 +1,105 @@
+GET /
+HTTP/1.1 200 OK
+date: Tue, 15 Dec 2026 11:30:41 GMT
+server: uvicorn
+content-length: 58
+content-type: application/json
+
+{"name":"Task API","version":"1.0","endpoints":["/tasks"]}
+
+GET /health
+HTTP/1.1 200 OK
+date: Tue, 15 Dec 2026 11:30:41 GMT
+server: uvicorn
+content-length: 15
+content-type: application/json
+
+{"status":"ok"}
+
+POST /tasks
+HTTP/1.1 201 Created
+date: Tue, 15 Dec 2026 11:30:41 GMT
+server: uvicorn
+content-length: 46
+content-type: application/json
+
+{"id":5,"title":"Task from curl","done":false}
+
+GET /tasks
+HTTP/1.1 200 OK
+date: Tue, 15 Dec 2026 11:30:41 GMT
+server: uvicorn
+content-length: 255
+content-type: application/json
+
+[{"id":1,"title":"Study Python","done":false},{"id":2,"title":"Build my first API","done":false},{"id":3,"title":"Read the assignment","done":true},{"id":4,"title":"Survive docker compose down","done":false},{"id":5,"title":"Task from curl","done":false}]
+
+GET /tasks/5
+HTTP/1.1 200 OK
+date: Tue, 15 Dec 2026 11:30:41 GMT
+server: uvicorn
+content-length: 46
+content-type: application/json
+
+{"id":5,"title":"Task from curl","done":false}
+
+PUT /tasks/5
+HTTP/1.1 200 OK
+date: Tue, 15 Dec 2026 11:30:41 GMT
+server: uvicorn
+content-length: 43
+content-type: application/json
+
+{"id":5,"title":"Updated task","done":true}
+
+DELETE /tasks/5
+HTTP/1.1 204 No Content
+date: Tue, 15 Dec 2026 11:30:41 GMT
+server: uvicorn
+
+
+
+GET /tasks/5
+HTTP/1.1 404 Not Found
+date: Tue, 15 Dec 2026 11:30:41 GMT
+server: uvicorn
+content-length: 28
+content-type: application/json
+
+{"error":"Task 5 not found"}
+
+POST /tasks
+HTTP/1.1 400 Bad Request
+date: Tue, 15 Dec 2026 11:30:41 GMT
+server: uvicorn
+content-length: 38
+content-type: application/json
+
+{"error":"body.title: Field required"}
+
+PUT /tasks/1
+HTTP/1.1 400 Bad Request
+date: Tue, 15 Dec 2026 11:30:41 GMT
+server: uvicorn
+content-length: 53
+content-type: application/json
+
+{"error":"body: Value error, Send title and/or done"}
+
+PUT /tasks/99
+HTTP/1.1 404 Not Found
+date: Tue, 15 Dec 2026 11:30:41 GMT
+server: uvicorn
+content-length: 29
+content-type: application/json
+
+{"error":"Task 99 not found"}
+
+DELETE /tasks/99
+HTTP/1.1 404 Not Found
+date: Tue, 15 Dec 2026 11:30:41 GMT
+server: uvicorn
+content-length: 29
+content-type: application/json
+
+{"error":"Task 99 not found"}

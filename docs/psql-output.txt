@@ -1,0 +1,14 @@
+         List of relations
+ Schema | Name  | Type  |  Owner   
+--------+-------+-------+----------
+ public | tasks | table | postgres
+(1 row)
+
+ id |            title            | done 
+----+-----------------------------+------
+  1 | Study Python                | f
+  2 | Build my first API          | f
+  3 | Read the assignment         | t
+  4 | Survive docker compose down | f
+(4 rows)
+
