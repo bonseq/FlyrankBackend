@@ -232,6 +232,32 @@ Each test gets its own temporary `tasks.db` (through `TASKS_DB_PATH`), so tests 
 
 The contract tests only speak HTTP: they send requests and check status codes and JSON. They know nothing about lists or tables. The **same 31 tests passed before (memory) and after (SQLite)**. From the client's point of view nothing changed — which is exactly what "storage is an implementation detail" means. Only `tests/conftest.py` changed, to give every test a clean temporary database.
 
+## AI vs me (Stage 6 — SQLite rematch)
+
+Both AI-generated SQLite variants live quarantined in `ai-version/a2-sqlite/` (`initial.py` and `main.py`) so the hand-staged submission (`main.py` + `database.py` + `models.py`) stays untouched. Full prompts are saved in [ai-version/a2-sqlite/PROMPTS.md](ai-version/a2-sqlite/PROMPTS.md) and the storage diff is saved in [docs/ai-diff.patch](docs/ai-diff.patch).
+
+### Full initial prompt
+
+> Migrate an in-memory FastAPI task CRUD API in Python to SQLite using the standard-library `sqlite3` module. Store the database in a file named `tasks.db`. Create the `tasks` table automatically if it is missing with columns `id` (integer primary key), `title` (text), and `done` (boolean stored as 0/1). Seed three example tasks only when the table is empty so restarting does not duplicate them. Keep all existing endpoints with identical behavior: `GET /` (`{"name": "Task API", "version": "1.0", "endpoints": ["/tasks"]}`), `GET /health` (`{"status": "ok"}`), `GET /tasks`, `GET /tasks/{task_id}`, `POST /tasks` (201, `done: false`), `PUT /tasks/{task_id}` (200, update `title` and/or `done`), and `DELETE /tasks/{task_id}` (204, empty body). Return 400 on invalid input and 404 when a task id does not exist. Use parameterized queries (`?` placeholders) for every SQL statement so user input is never concatenated into SQL strings. Deliver a single self-contained file.
+
+### Concrete differences found (`pytest` + `git diff --no-index`)
+
+Running the same 41 HTTP contract and SQLite persistence tests against both quarantined variants produced **10 passed / 31 failed** for `initial.py` ([docs/ai-initial-tests.txt](docs/ai-initial-tests.txt)) and **41 passed / 0 failed** for the rematch `main.py` ([docs/ai-rematch-tests.txt](docs/ai-rematch-tests.txt)):
+
+| Difference | `ai-version/a2-sqlite/initial.py` | Main (`database.py` + `main.py`) & rematch |
+|---|---|---|
+| Primary key & id reuse | `INTEGER PRIMARY KEY` without `AUTOINCREMENT`: deleting the last task lets SQLite reuse its id after a restart | `INTEGER PRIMARY KEY AUTOINCREMENT`: ids are never reused |
+| `done` constraint | No `CHECK` constraint — any integer (e.g. `2`) is accepted directly in SQLite | `CHECK (done IN (0, 1))` enforced at the database level |
+| Connection lifecycle | `with sqlite3.connect(...)` commits/rolls back but **does not close** the connection handle | Context manager explicitly closes every connection in `finally` |
+| Transaction safety | Implicit transactions; two processes starting together can both count `0` and double-seed | Explicit `BEGIN IMMEDIATE` transaction for seeding and read-then-update `PUT` |
+| Concurrency | `async def` routes calling blocking `sqlite3` directly on the event loop | Plain `def` routes so FastAPI runs blocking SQLite calls in its thread pool |
+| HTTP error contract | Returns `422` and `{"detail": ...}` for validation / `404`; accepts `PUT {}` and string booleans | Returns `400` / `404` with `{"error": ...}`, strips `422` from OpenAPI, strict types |
+
+- **What the AI did better:** `initial.py` initialized the database inside a FastAPI `@asynccontextmanager` `lifespan` hook instead of running `init_db()` at module import time — that keeps importing the module side-effect-free until the server actually starts.
+- **What it got wrong or quietly ignored:** It used `with sqlite3.connect(...)` assuming that closes the SQLite connection (in Python's `sqlite3`, the context manager only commits/rolls back and leaves the file descriptor open), kept `async def` around blocking disk I/O, omitted `AUTOINCREMENT` (breaking non-reusable ids across restarts), and left FastAPI's default `422` and `detail` key instead of the requested `400` / `error` contract.
+- **What the initial prompt forgot to specify (and what the AI silently decided):** The first prompt did not mention `AUTOINCREMENT`, `CHECK (done IN (0, 1))`, explicit `BEGIN IMMEDIATE` transactions, `TASKS_DB_PATH` configurability, strict Pydantic types, `extra="forbid"`, rejecting empty `PUT {}`, or the exact `{"error": "Task N not found"}` JSON shape — so the AI silently fell back to SQLite and FastAPI defaults for every one of those choices.
+- **Rematch:** Tightening the prompt to explicitly state `AUTOINCREMENT`, `CHECK (done IN (0, 1))`, `BEGIN IMMEDIATE` transactions, explicit connection closing, `def` handlers, and the strict `400`/`error` contract turned 10/41 passing tests into **41/41** (plus passing `scripts/check_curl.py` on port 8002, saved in [docs/ai-curl-output.txt](docs/ai-curl-output.txt)).
+
 ## Assignment 1 history
 
 The in-memory version, its AI comparison and its evidence are kept for reference:
