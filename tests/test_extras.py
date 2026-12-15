@@ -79,3 +79,20 @@ def test_postgres_indexes_exist(db_url, client):
         }
     assert "idx_tasks_done" in indexes
     assert "idx_tasks_title" in indexes
+
+
+def test_health_ready_checks_postgres_and_redis(client):
+    r = client("GET", "/health/ready")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "ok"
+    assert body["db"] == "ok"
+    assert body["redis"] in {"ok", "unconfigured"}
+
+
+def test_health_returns_503_when_database_is_unreachable(client, monkeypatch):
+    import database
+
+    monkeypatch.setattr(database, "ping_db", lambda: False)
+    assert client("GET", "/health").status_code == 503
+    assert client("GET", "/health/ready").status_code == 503

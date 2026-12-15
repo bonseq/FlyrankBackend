@@ -39,8 +39,10 @@ Secrets never live in source code or Git history. `.env` is strictly **git-ignor
 | `POSTGRES_PASSWORD` | PostgreSQL password (required by `compose.yaml`) | `local-dev-password` |
 | `POSTGRES_DB` | Database name created automatically by Postgres | `tasks` |
 | `POSTGRES_PORT` | Host port mapped to container port `5432` (change if `5432` is busy) | `5432` |
+| `REDIS_PORT` | Host port mapped to Redis container port `6379` | `6379` |
 | `API_PORT` | Host port mapped to container port `8000` | `8000` |
 | `DATABASE_URL` | Connection string used when running Python directly on the host | `postgresql://postgres:local-dev-password@localhost:5432/tasks` |
+| `REDIS_URL` | Redis URL used for startup `PING` and `/health/ready` | `redis://localhost:6379/0` |
 
 Inside the Docker Compose network, `compose.yaml` constructs `DATABASE_URL` using the service hostname **`db`** (`...@db:5432/...`), not `localhost`.
 
@@ -59,8 +61,8 @@ docker run --name taskdb -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=tasks \
 | `database.py` | PostgreSQL repository: `psycopg` connection, `sql/init.sql` bootstrap, parameterized `%s` queries. |
 | `sql/init.sql` | Idempotent PostgreSQL schema (`tasks` table + `idx_tasks_done` and `idx_tasks_title` indexes). |
 | `models.py` | Pydantic models (`Task`, `TaskCreate`, `TaskUpdate`, `TaskStats`, `Error`). |
-| `Dockerfile` | Container recipe for the FastAPI app. |
-| `compose.yaml` | Multi-container stack (`api` + `db` with named volume `taskdata` and healthcheck). |
+| `Dockerfile` | Multi-stage container recipe (builder + slim non-root runtime image). |
+| `compose.yaml` | Multi-container stack (`api` + `db` with volume `taskdata` + `redis`, all with healthchecks). |
 | `.env.example` | Committed template of required environment variables (`.env` is git-ignored). |
 | `tests/` | `test_contract.py` (31 A1 tests unchanged), `test_persistence.py` (11), `test_extras.py` (7). |
 | `scripts/` | Live verification scripts (`check_curl.py`, `check_restart.py`). |
@@ -72,7 +74,8 @@ docker run --name taskdb -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=tasks \
 | Method | Path | Purpose | Success | Errors |
 |---|---|---|---|---|
 | GET | `/` | Name, version and main resource | 200 | — |
-| GET | `/health` | Server liveness check | 200 | — |
+| GET | `/health` | Server & DB health check (`SELECT 1`; `503` if DB unreachable) | 200 | 503 DB down |
+| GET | `/health/ready` | Detailed readiness probe (`{"status":"ok","db":"ok","redis":"ok"}`) | 200 | 503 DB/Redis down |
 | GET | `/tasks` | All tasks (optional `?search=`, `?done=`, `?sort=title`) | 200 | 400 invalid query param |
 | GET | `/tasks/{task_id}` | Single task by id | 200 | 400 invalid id; 404 not found |
 | POST | `/tasks` | Create with `title` (`INSERT ... RETURNING`) | 201 | 400 invalid body |
@@ -135,6 +138,43 @@ Automate the full multi-restart CRUD proof (`POST` -> `down/up` -> `PUT` -> `dow
 .venv/bin/python scripts/check_restart.py
 ```
 
+## Optional extras & stretch goals
+
+### 1. Real database & Redis health checks (`GET /health` & `GET /health/ready`)
+
+- `GET /health` runs `SELECT 1` against PostgreSQL (returning `503` if the database is unreachable) while keeping the `{"status": "ok"}` response shape so all 31 Assignment 1 contract tests pass unchanged.
+- `GET /health/ready` runs `SELECT 1` against PostgreSQL and `PING` against Redis, returning `{"status": "ok", "db": "ok", "redis": "ok"}`.
+- **What a load balancer does with a health check:** A load balancer polls the health endpoint on a schedule and stops routing traffic to any instance that fails to return `200`, keeping broken containers out of rotation until they recover.
+
+### 2. Redis in `compose.yaml` (ready for caching/queues)
+
+`compose.yaml` includes a `redis:7-alpine` service with a `redis-cli ping` healthcheck. On startup the API sends a `PING` to `REDIS_URL` (logging `Startup Redis PING: PONG`) and checks it in `GET /health/ready`.
+
+### 3. Index `EXPLAIN ANALYZE` before vs after (50,000 rows)
+
+Running `.venv/bin/python scripts/benchmark_index.py` (full output in [docs/explain-analyze.txt](docs/explain-analyze.txt)) against 50,000 seeded rows (500 completed) showed:
+
+```text
+BEFORE INDEX:
+  Seq Scan on tasks_bench  (cost=0.00..809.00 rows=498) (actual time=0.008..1.500 rows=500)
+  Rows Removed by Filter: 49500  |  Execution Time: 1.517 ms
+
+AFTER INDEX (CREATE INDEX idx_tasks_bench_done ON tasks_bench (done)):
+  Index Scan using idx_tasks_bench_done on tasks_bench (cost=0.29..64.61 rows=505)
+  Execution Time: 0.243 ms   (~6.2x faster)
+```
+
+### 4. Multi-stage `Dockerfile` (image size before vs after)
+
+Moving dependency installation into a `builder` stage and copying only `/opt/venv` (with `pip`, `ensurepip`, and `__pycache__` removed) into a non-root `runtime` stage reduced the built image size even after adding the `redis` client library:
+
+- **Before (single-stage `Dockerfile`, Stage 4):** `233 MB`
+- **After (multi-stage `Dockerfile`, non-root `appuser`):** `214 MB` (**19 MB smaller**)
+
+### 5. Mortality experiment, database edition (why volumes exist)
+
+Running `postgres:16-alpine` without `-v`, creating a table and inserting a row, removing the container with `docker rm -f`, and starting a new Postgres container showed `Did not find any relations` — every row died with the container's writable layer. Named volumes (like `taskdata:/var/lib/postgresql/data`) live outside the container lifecycle on the host disk, so replacing or upgrading the database container keeps all data intact.
+
 ## Automated tests
 
 All tests run against a disposable `tasks_test` PostgreSQL database (created automatically from `DATABASE_URL` in `.env`, never touching your main `tasks` table):
@@ -148,7 +188,7 @@ All tests run against a disposable `tasks_test` PostgreSQL database (created aut
 |---|---|---|
 | `tests/test_contract.py` | 31 | Exact Assignment 1 HTTP contract — **zero lines changed** across memory, SQLite, and PostgreSQL |
 | `tests/test_persistence.py` | 11 | Auto schema + single seed, restart survival, SQL injection safety, real `boolean` type, rollback |
-| `tests/test_extras.py` | 7 | `ILIKE` search + wildcard escaping, `done` filter, alphabetical sort, `/stats`, Postgres indexes |
+| `tests/test_extras.py` | 9 | `ILIKE` search + wildcard escaping, `done` filter, alphabetical sort, `/stats`, Postgres indexes, `/health/ready` + `503` check |
 
 ### Why identical tests across three engines prove storage is an implementation detail
 

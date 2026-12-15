@@ -144,6 +144,27 @@ def delete_task(task_id: int) -> bool:
     return cursor.rowcount == 1
 
 
+def ping_db() -> bool:
+    """Verify PostgreSQL connectivity with SELECT 1 (used by health checks)."""
+    with connect() as connection:
+        row = connection.execute("SELECT 1 AS ok").fetchone()
+    return row is not None and row["ok"] == 1
+
+
+def ping_redis() -> str:
+    """Ping Redis if REDIS_URL is configured; returns 'ok' or 'unconfigured'."""
+    redis_url = os.environ.get("REDIS_URL")
+    if not redis_url:
+        return "unconfigured"
+    import redis
+
+    client = redis.Redis.from_url(redis_url, socket_connect_timeout=2, socket_timeout=2)
+    try:
+        return "ok" if client.ping() else "error"
+    finally:
+        client.close()
+
+
 def get_stats() -> dict:
     """Compute task counts directly in PostgreSQL using COUNT(*)."""
     with connect() as connection:

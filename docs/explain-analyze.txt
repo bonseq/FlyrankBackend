@@ -1,0 +1,12 @@
+=== BEFORE INDEX (50,000 rows, 500 completed) ===
+Seq Scan on tasks_bench  (cost=0.00..809.00 rows=498 width=16) (actual time=0.008..1.500 rows=500 loops=1)
+  Filter: done
+  Rows Removed by Filter: 49500
+Planning Time: 0.136 ms
+Execution Time: 1.517 ms
+
+=== AFTER INDEX: CREATE INDEX idx_tasks_bench_done ON tasks_bench (done) ===
+Index Scan using idx_tasks_bench_done on tasks_bench  (cost=0.29..64.61 rows=505 width=16) (actual time=0.026..0.220 rows=500 loops=1)
+  Index Cond: (done = true)
+Planning Time: 0.142 ms
+Execution Time: 0.243 ms

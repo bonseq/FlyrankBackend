@@ -1,3 +1,4 @@
+import logging
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
@@ -11,7 +12,7 @@ from models import Error, Task, TaskCreate, TaskStats, TaskUpdate
 
 app = FastAPI(
     title="Task API", version="1.0",
-    description="To-do task API. Tasks are stored in a SQLite database (tasks.db) and survive restarts.",
+    description="To-do task API. Tasks are stored in a containerized PostgreSQL database and survive restarts.",
     responses={400: {"model": Error}, 404: {"model": Error}},
 )
 
@@ -30,8 +31,16 @@ def custom_openapi():
 
 app.openapi = custom_openapi
 
-# Create tasks.db, the tasks table and the three example tasks if they are missing.
+logger = logging.getLogger("task_api")
+
+# Create the tasks table and seed three example tasks if missing, then PING Redis once if configured.
 db.init_db()
+try:
+    redis_status = db.ping_redis()
+    if redis_status == "ok":
+        logger.info("Startup Redis PING: PONG")
+except Exception as exc:  # pragma: no cover - startup connectivity guard
+    logger.warning("Startup Redis PING failed: %s", exc)
 
 
 @app.exception_handler(RequestValidationError)
@@ -55,16 +64,44 @@ async def root():
     return {"name": "Task API", "version": "1.0", "endpoints": ["/tasks"]}
 
 
-@app.get("/health", summary="Server status", description="Checks that the server is up.")
-async def health():
+@app.get("/health", summary="Server and database health", description="Checks that the server is up and PostgreSQL answers SELECT 1.")
+def health():
+    try:
+        if not db.ping_db():
+            raise HTTPException(status_code=503, detail="Database health check failed")
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=503, detail="Database unreachable")
     return {"status": "ok"}
+
+
+@app.get(
+    "/health/ready",
+    summary="Detailed readiness check",
+    description="Runs SELECT 1 against PostgreSQL and PING against Redis (when configured).",
+)
+def health_ready():
+    try:
+        db_ok = db.ping_db()
+    except Exception:
+        raise HTTPException(status_code=503, detail="Database unreachable")
+    if not db_ok:
+        raise HTTPException(status_code=503, detail="Database health check failed")
+
+    try:
+        redis_status = db.ping_redis()
+    except Exception:
+        raise HTTPException(status_code=503, detail="Redis unreachable")
+
+    return {"status": "ok", "db": "ok", "redis": redis_status}
 
 
 @app.get(
     "/tasks",
     response_model=list[Task],
     summary="List tasks",
-    description="Returns tasks from the SQLite database. Supports optional search, done filter, and alphabetical sorting.",
+    description="Returns tasks from PostgreSQL. Supports optional search, done filter, and alphabetical sorting.",
 )
 def list_tasks(
     search: str | None = Query(default=None, description="Case-insensitive substring match on task title."),
