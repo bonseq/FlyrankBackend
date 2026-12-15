@@ -9,7 +9,7 @@ from models import Error, Task, TaskCreate, TaskUpdate
 
 app = FastAPI(
     title="Task API", version="1.0",
-    description="To-do task API. Data is kept in memory and is lost on restart.",
+    description="To-do task API. Tasks are stored in a SQLite database (tasks.db) and survive restarts.",
     responses={400: {"model": Error}, 404: {"model": Error}},
 )
 
@@ -31,14 +31,6 @@ app.openapi = custom_openapi
 # Create tasks.db, the tasks table and the three example tasks if they are missing.
 db.init_db()
 
-tasks = [
-    {"id": 1, "title": "Study Python", "done": False},
-    {"id": 2, "title": "Build my first API", "done": False},
-    {"id": 3, "title": "Read the assignment", "done": True},
-]
-next_id = 4
-
-
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
     error = exc.errors()[0]
@@ -53,13 +45,6 @@ async def http_error(request: Request, exc: StarletteHTTPException):
 
 def not_found(task_id: int) -> HTTPException:
     return HTTPException(status_code=404, detail=f"Task {task_id} not found")
-
-
-def find_task(task_id: int):
-    for task in tasks:
-        if task["id"] == task_id:
-            return task
-    raise not_found(task_id)
 
 
 @app.get("/", summary="API information", description="Returns the name, the version and the main resource.")
@@ -91,13 +76,15 @@ def create_task(body: TaskCreate):
 
 
 @app.put("/tasks/{task_id}", response_model=Task, summary="Update a task", description="Updates title and/or done. Omitted fields keep their value. An empty body returns 400.")
-async def update_task(task_id: int, body: TaskUpdate):
-    task = find_task(task_id)
-    task.update(body.model_dump(exclude_unset=True))
+def update_task(task_id: int, body: TaskUpdate):
+    task = db.update_task(task_id, body.model_dump(exclude_unset=True))
+    if task is None:
+        raise not_found(task_id)
     return task
 
 
 @app.delete("/tasks/{task_id}", status_code=204, summary="Delete a task", description="Deletes by id and returns 204 with no body; 404 if it does not exist.")
-async def delete_task(task_id: int):
-    tasks.remove(find_task(task_id))
+def delete_task(task_id: int):
+    if not db.delete_task(task_id):
+        raise not_found(task_id)
     return Response(status_code=204)

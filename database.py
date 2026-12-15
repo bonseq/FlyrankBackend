@@ -101,3 +101,30 @@ def create_task(title: str) -> dict:
             "INSERT INTO tasks (title, done) VALUES (?, ?)", (title, 0)
         )
     return {"id": cursor.lastrowid, "title": title, "done": False}
+
+
+def update_task(task_id: int, changes: dict) -> dict | None:
+    """Apply a partial update. Returns None when the id does not exist.
+
+    Reading the current row and writing it back happen inside one transaction,
+    so another request cannot change the task in between.
+    """
+    with connect() as connection, transaction(connection):
+        row = connection.execute(
+            "SELECT id, title, done FROM tasks WHERE id = ?", (task_id,)
+        ).fetchone()
+        if row is None:
+            return None
+        task = {**_to_task(row), **changes}
+        connection.execute(
+            "UPDATE tasks SET title = ?, done = ? WHERE id = ?",
+            (task["title"], int(task["done"]), task_id),
+        )
+    return task
+
+
+def delete_task(task_id: int) -> bool:
+    """Delete a task. Returns False when the id does not exist."""
+    with connect() as connection:
+        cursor = connection.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+    return cursor.rowcount == 1
