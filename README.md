@@ -1,30 +1,22 @@
-# Task API — TP de Backend
+# Task API — Backend Assignment
 
-API de lista de tareas construida con Python y FastAPI. Permite crear, consultar,
-modificar y eliminar tareas (CRUD). Guarda una lista **solamente en memoria**:
-no utiliza base de datos ni escribe las tareas en archivos.
+To-do list API built with Python and FastAPI. Allows creating, reading, updating, and deleting tasks (CRUD). Stores a list **in-memory only**: it does not use a database or write tasks to files.
 
-**Autoría:** implementación y documentación generadas con asistencia de Codex por
-pedido del estudiante. Los commits registran las etapas reales de esta construcción
-asistida; no representan trabajo manual independiente del estudiante.
-El repositorio es local. No se creó ningún repositorio remoto ni se publicó código.
+**Authorship:** implementation and documentation generated with the assistance of Codex at the student's request. The commits record the actual stages of this assisted build; they do not represent independent manual work by the student.
 
-## Instalar y arrancar
+## Install and Run
 
-Requisitos: Python 3.12 o superior con `venv` y `pip`, y conexión a internet para
-descargar dependencias. En Ubuntu, si faltan: `sudo apt install python3-venv python3-pip`.
+Requirements: Python 3.12 or higher with `venv` and `pip`, and an internet connection to download dependencies. On Ubuntu, if missing: `sudo apt install python3-venv python3-pip`.
 
-Desde la carpeta de este repositorio, ejecutar **un comando** en Linux/macOS:
+From this repository's folder, run **a single command** on Linux/macOS:
 
 ```bash
 bash run.sh
 ```
 
-El script crea `.venv` si no existe, instala las dependencias y arranca Uvicorn en
-`http://127.0.0.1:8000` (localhost). Dejar esa terminal abierta; `Ctrl+C` lo detiene.
-La primera ejecución tarda más porque descarga las dependencias.
+The script creates `.venv` if it does not exist, installs dependencies, and starts Uvicorn on `http://127.0.0.1:8000` (localhost). Leave that terminal open; `Ctrl+C` stops it. The first run takes longer because it downloads the dependencies.
 
-También se puede preparar el entorno manualmente:
+You can also set up the environment manually:
 
 ```bash
 python3 -m venv .venv
@@ -32,71 +24,65 @@ python3 -m venv .venv
 .venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-En Windows: crear el entorno con `py -m venv .venv`, instalar con
-`.venv\Scripts\python -m pip install -r requirements.txt` y arrancar con
-`.venv\Scripts\python -m uvicorn main:app --port 8000`.
+On Windows: create the environment with `py -m venv .venv`, install with `.venv\Scripts\python -m pip install -r requirements.txt`, and start with `.venv\Scripts\python -m uvicorn main:app --port 8000`.
 
 ## Endpoints
 
-| Método | Ruta | Función | Éxito | Errores |
+| Method | Path | Function | Success | Errors |
 |---|---|---|---|---|
-| GET | `/` | Nombre, versión y recurso principal | 200 | — |
-| GET | `/health` | Estado del servidor | 200 | — |
-| GET | `/tasks` | Todas las tareas | 200 | — |
-| GET | `/tasks/{task_id}` | Una tarea por id | 200 | 400 id inválido; 404 inexistente |
-| POST | `/tasks` | Crear con `title` | 201 | 400 cuerpo inválido |
-| PUT | `/tasks/{task_id}` | Modificar `title` y/o `done` | 200 | 400 datos inválidos; 404 inexistente |
-| DELETE | `/tasks/{task_id}` | Borrar | 204, sin cuerpo | 400 id inválido; 404 inexistente |
+| GET | `/` | Name, version, and main resource | 200 | — |
+| GET | `/health` | Server status | 200 | — |
+| GET | `/tasks` | All tasks | 200 | — |
+| GET | `/tasks/{task_id}` | Single task by id | 200 | 400 invalid id; 404 not found |
+| POST | `/tasks` | Create with `title` | 201 | 400 invalid body |
+| PUT | `/tasks/{task_id}` | Update `title` and/or `done` | 200 | 400 invalid data; 404 not found |
+| DELETE | `/tasks/{task_id}` | Delete | 204, no body | 400 invalid id; 404 not found |
 
-Documentación interactiva: [Swagger UI](http://localhost:8000/docs).
-Especificación generada: [OpenAPI JSON](http://localhost:8000/openapi.json).
+Interactive documentation: [Swagger UI](http://localhost:8000/docs).
+Generated specification: [OpenAPI JSON](http://localhost:8000/openapi.json).
 
-### Reglas de validación
+### Validation Rules
 
-- `POST` requiere `{"title": "Comprar leche"}`. Asigna un id creciente y `done: false`.
-- `title` debe ser texto y no puede quedar vacío después de quitar espacios de los extremos.
-- `PUT` acepta `title`, `done` o ambos. Los campos omitidos conservan su valor.
-  Esto sigue el comportamiento solicitado en el TP para PUT.
-- En PUT se permite `{"done": true}` sin enviar título; si se envía título debe ser válido.
-- `done` solo acepta los booleanos JSON `true` y `false`, no `"true"`, `"false"`, 0 ni 1.
-- No se aceptan `null`, cuerpos vacíos, JSON mal formado ni campos desconocidos.
-- Los ids los asigna el servidor y no pueden modificarse. No se reutilizan durante la ejecución.
-- Datos inválidos: `400` y `{"error": "explicación"}`. Id desconocido: `404`
-  y, por ejemplo, `{"error": "Task 99 not found"}`.
-- Si el cuerpo y el id son inválidos a la vez, primero se valida el cuerpo: puede devolver 400.
+- `POST` requires `{"title": "Buy milk"}`. Assigns an incremental id and `done: false`.
+- `title` must be a string and cannot be empty after trimming leading and trailing spaces.
+- `PUT` accepts `title`, `done`, or both. Omitted fields keep their value. This follows the behavior requested in the assignment for PUT.
+- In PUT, `{"done": true}` is allowed without sending a title; if a title is sent, it must be valid.
+- `done` only accepts the JSON booleans `true` and `false`, not `"true"`, `"false"`, `0`, or `1`.
+- `null`, empty bodies, malformed JSON, and unknown fields are not accepted.
+- Ids are assigned by the server and cannot be modified. They are not reused during runtime.
+- Invalid data: `400` and `{"error": "explanation"}`. Unknown id: `404` and, for example, `{"error": "Task 99 not found"}`.
+- If both the body and the id are invalid at the same time, the body is validated first: it may return 400.
 
-## Probar en Swagger
+## Testing in Swagger
 
-1. Abrir `/docs`, desplegar `POST /tasks` y pulsar **Try it out**.
-2. Enviar `{"title": "Estudiar backend"}` con **Execute**. Debe responder 201.
-3. Anotar el `id` devuelto; ejecutar `GET /tasks` y comprobar que aparece.
-4. En `PUT /tasks/{task_id}`, ingresar ese id y enviar `{"done": true}`. Debe responder 200.
-5. En `DELETE /tasks/{task_id}`, ingresar ese id y ejecutar. Debe responder 204 sin cuerpo.
-6. Consultar ese id con GET: debe responder 404.
+1. Open `/docs`, expand `POST /tasks`, and click **Try it out**.
+2. Send `{"title": "Study backend"}` with **Execute**. It should respond 201.
+3. Note the returned `id`; execute `GET /tasks` and verify that it appears.
+4. In `PUT /tasks/{task_id}`, enter that id and send `{"done": true}`. It should respond 200.
+5. In `DELETE /tasks/{task_id}`, enter that id and execute. It should respond 204 with no body.
+6. Query that id with GET: it should respond 404.
 
-Captura real, tomada después de probar el ciclo desde los botones de Swagger:
+Actual screenshot, taken after testing the cycle using Swagger's buttons:
 
-![Swagger UI con todos los endpoints y una respuesta 201 real](docs/swagger.png)
+![Swagger UI with all endpoints and an actual 201 response](docs/a1/swagger.png)
 
-Swagger descarga sus recursos visuales desde una CDN; el navegador necesita conexión
-para cargarlos. La API local puede funcionar sin conexión una vez instaladas sus dependencias.
+Swagger downloads its visual assets from a CDN; the browser needs an internet connection to load them. The local API can run offline once its dependencies are installed.
 
-## Probar con curl
+## Testing with curl
 
-Con el servidor encendido, usar otra terminal:
+With the server running, use another terminal:
 
 ```bash
 curl -i http://localhost:8000/health
-curl -i -X POST http://localhost:8000/tasks -H 'Content-Type: application/json' -d '{"title":"Comprar leche"}'
+curl -i -X POST http://localhost:8000/tasks -H 'Content-Type: application/json' -d '{"title":"Buy milk"}'
 curl -i http://localhost:8000/tasks
 curl -i -X PUT http://localhost:8000/tasks/4 -H 'Content-Type: application/json' -d '{"done":true}'
 curl -i -X DELETE http://localhost:8000/tasks/4
 curl -i http://localhost:8000/tasks/4
 ```
 
-En los tres últimos comandos reemplazar `4` por el id que devolvió POST.
-La siguiente es una salida real de `curl -i`, conservada también en
-[el registro completo](docs/curl-output.txt):
+In the last three commands, replace `4` with the id returned by POST.
+The following is an actual `curl -i` output, also saved in [the full log](docs/a1/curl-output.txt):
 
 ```http
 HTTP/1.1 201 Created
@@ -105,27 +91,25 @@ server: uvicorn
 content-length: 48
 content-type: application/json
 
-{"id":4,"title":"Tarea desde curl","done":false}
+{"id":4,"title":"Task from curl","done":false}
 ```
 
-Prueba automática del ciclo real con curl, con servidor encendido:
+Automated test of the real cycle with curl, with the server running:
 
 ```bash
 .venv/bin/python scripts/check_curl.py
 ```
 
-## Pruebas automáticas
+## Automated Tests
 
 ```bash
 .venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python -m pytest -q
 ```
 
-Hay 31 casos que cubren el ciclo CRUD, códigos HTTP, errores, ids, validación estricta,
-actualizaciones parciales, ausencia de cambios ante datos inválidos y documentación.
-Cada caso empieza con su propia lista en memoria.
+There are 31 test cases covering the CRUD cycle, HTTP status codes, errors, ids, strict validation, partial updates, no state changes on invalid data, and documentation. Each test case starts with its own in-memory list.
 
-Para repetir la prueba del navegador (solo herramientas de desarrollo):
+To repeat the browser test (development tools only):
 
 ```bash
 .venv/bin/python -m pip install playwright==1.66.0
@@ -133,119 +117,65 @@ Para repetir la prueba del navegador (solo herramientas de desarrollo):
 .venv/bin/python scripts/check_swagger.py
 ```
 
-Este script usa los controles **Try it out / Execute** para realizar las operaciones;
-requiere el servidor encendido. Guarda de nuevo `docs/swagger.png`.
+This script uses the **Try it out / Execute** controls to perform the operations; it requires the server to be running. It saves `docs/a1/swagger.png` again.
 
-## Experimento: reiniciar el servidor
+## Experiment: Restarting the Server
 
-Se creó una cuarta tarea, se apagó el proceso y se arrancó otro: la tarea nueva
-desapareció y regresaron las tres tareas iniciales. Esto sucede porque la lista vive
-en la memoria del proceso, que se libera al apagarlo; la persistencia requeriría
-una base de datos u otro almacenamiento, fuera del alcance de este TP.
+A fourth task was created, the process was stopped, and another was started: the new task disappeared and the three initial tasks returned. This happens because the list lives in the process's memory, which is freed upon shutdown; persistence would require a database or other storage, which is out of scope for this assignment.
 
-Se puede comprobar automáticamente con un servidor aislado en el puerto 8001:
+This can be verified automatically with an isolated server on port 8001:
 
 ```bash
 .venv/bin/python scripts/check_restart.py
 ```
 
-## Archivos y aprendizaje
+## Files and Learning
 
-| Archivo | Para qué sirve |
+| File | Purpose |
 |---|---|
-| `main.py` | Aplicación, lista, rutas, respuestas HTTP y manejo de errores |
-| `models.py` | Estructura de tareas y reglas de entrada con Pydantic |
-| `run.sh` | Preparar y arrancar con un comando |
-| `requirements.txt` | Dependencias para ejecutar |
-| `requirements-dev.txt` | Dependencias adicionales para pruebas |
-| `tests/` | Pruebas del contrato de la API |
-| `scripts/` | Comprobaciones con curl, navegador y reinicio |
-| `docs/` | Captura, registros y guía de aprendizaje |
-| `ai-version/` | Comparación aislada con otras variantes de IA |
+| `main.py` | Application, list, routes, HTTP responses, and error handling |
+| `models.py` | Task structure and input rules with Pydantic |
+| `run.sh` | Prepare and start with a single command |
+| `requirements.txt` | Runtime dependencies |
+| `requirements-dev.txt` | Additional testing dependencies |
+| `tests/` | API contract tests |
+| `scripts/` | Checks with curl, browser, and restart |
+| `docs/` | Screenshots, logs, and verification records |
+| `ai-version/` | Isolated comparison with other AI variants |
 
-Leer [la guía paso a paso](docs/GUIA.md) para entender el código y practicar cómo explicarlo.
 
-## Estado de entrega
+## Delivery Status
 
-- Implementados y comprobados: servidor, raíz, health, CRUD, validación, Swagger,
-  captura, README y commits locales por etapas.
-- Publicación en GitHub pendiente por instrucción explícita del usuario. No hay remoto configurado.
-- La consigna original exige etapas 0–6 manuales y un prompt escrito por el estudiante.
-  Esta construcción es asistida: no sustituye esos requisitos de autoría.
-- La reflexión personal y el prompt propio de la etapa 7 deben ser escritos por el
-  estudiante después de comprender y revisar el código.
+- Implemented and verified: server, root, health, CRUD, validation, Swagger, screenshot, README, and local commits by stage.
+- The original assignment requires manual stages 0–6 and a student-written prompt. This build is assisted: it does not replace those authorship requirements.
+- The personal reflection and the student's own prompt for stage 7 must be written by the student after understanding and reviewing the code.
 
-## AI vs me — comparación asistida
+## AI vs me — Assisted Comparison
 
-Esta es una comparación **ilustrativa entre implementaciones generadas por IA**.
-La versión principal también fue construida por Codex; no corresponde afirmar que
-el estudiante escribió manualmente una de ellas. Los prompts fueron redactados por
-Codex y están completos en [ai-version/PROMPTS.md](ai-version/PROMPTS.md).
-El estudiante debe añadir su propio prompt y reflexión para completar la parte
-personal que exige la consigna.
+The first variant is in `ai-version/a1-in-memory/initial.py`. The rematch is in `ai-version/a1-in-memory/main.py`; both remain separate from `main.py` and do not replace it.
 
-La primera variante está en `ai-version/initial.py`. La revancha está en
-`ai-version/main.py`; ambas quedan separadas de `main.py` y no lo reemplazan.
+With the same 31-test suite, the initial variant passed **1** and failed **30**; the corrected one passed **31 out of 31**. The logs are in [docs/a1/ai-initial-tests.txt](docs/a1/ai-initial-tests.txt) and [docs/a1/ai-rematch-tests.txt](docs/a1/ai-rematch-tests.txt).
 
-Con la misma batería de 31 pruebas, la variante inicial pasó **1** y falló **30**;
-la corregida pasó **31 de 31**. Los registros están en
-[docs/ai-initial-tests.txt](docs/ai-initial-tests.txt) y
-[docs/ai-rematch-tests.txt](docs/ai-rematch-tests.txt).
-
-| Diferencia comprobada | Variante inicial | Principal y revancha |
+| Verified Difference | Initial Variant | Main and Rematch |
 |---|---|---|
-| Título ausente | 422 | 400 con error JSON |
-| Título vacío o solo espacios | Lo acepta | Lo rechaza con 400 |
-| Id desconocido | Clave `detail` | Clave `error` |
-| `PUT {}` | Devuelve 200 sin cambios | Devuelve 400 |
-| `done: "false"` | Convierte texto a booleano | Rechaza el tipo incorrecto |
-| Crear después de borrar el último id | Reutiliza el id | Usa un contador creciente |
-| Documentación | Sin descripciones, con 422 por defecto | Descripciones y códigos reales |
+| Missing title | 422 | 400 with JSON error |
+| Empty or whitespace-only title | Accepts it | Rejects it with 400 |
+| Unknown id | `detail` key | `error` key |
+| `PUT {}` | Returns 200 with no changes | Returns 400 |
+| `done: "false"` | Converts string to boolean | Rejects wrong type |
+| Creating after deleting last id | Reuses id | Uses an incremental counter |
+| Documentation | No descriptions, default 422 | Descriptions and actual status codes |
 
-**Qué resultó mejor o más simple en la variante breve:** reúne todo en un archivo
-y usa `next(...)` para localizar una tarea sin escribir un bucle explícito. La
-principal separa modelos y rutas para facilitar el aprendizaje; la revancha mantiene
-esa búsqueda con `next` y añade las validaciones. Menos líneas no garantizan que
-se cumplan las reglas, como muestran las pruebas.
+**What turned out better or simpler in the brief variant:** it puts everything in a single file and uses `next(...)` to locate a task without writing an explicit loop. The main version separates models and routes to make learning easier; the rematch keeps that `next` lookup and adds the validations. Fewer lines do not guarantee that rules are met, as the tests show.
 
-**Qué ignoró o hizo mal respecto del primer prompt:** el prompt pedía solamente
-un título, por lo que aceptar `done` adicional silenciosamente no ayuda a detectar
-errores del cliente. También interpretó que modificar una tarea podía no modificar
-nada y que `null` podía reemplazar sus valores: son decisiones incompatibles con
-el contrato concreto que después verificamos.
+**What it ignored or got wrong regarding the first prompt:** the prompt asked for only a title, so silently accepting an extra `done` field does not help catch client errors. It also assumed updating a task could modify nothing and that `null` could replace its values: these are decisions incompatible with the concrete contract we later verified.
 
-**Qué olvidó especificar el primer prompt:** el 400 exacto, la clave `error`,
-los títulos vacíos, los tipos estrictos, los campos extra y los ids no reutilizables.
-La variante eligió los valores de FastAPI/Pydantic y calcular `max(id)+1`.
+**What the first prompt forgot to specify:** the exact 400 code, the `error` key, empty titles, strict types, extra fields, and non-reusable ids. The variant chose FastAPI/Pydantic defaults and calculated `max(id)+1`.
 
-**Revancha:** el segundo prompt hizo explícitas esas reglas y la variante corregida
-pasó las mismas 31 pruebas sin modificar la aplicación principal.
+**Rematch:** the second prompt made those rules explicit, and the corrected variant passed the same 31 tests without modifying the main application.
 
-Para repetir las comprobaciones desde la raíz:
+## References
 
-```bash
-TASK_API_MODULE=ai-version/initial.py .venv/bin/python -m pytest -q
-TASK_API_MODULE=ai-version/main.py .venv/bin/python -m pytest -q
-git diff --no-index main.py ai-version/main.py
-```
-
-El primer comando falla deliberadamente porque conserva la variante defectuosa.
-`git diff --no-index` devuelve código 1 cuando encuentra diferencias; eso es normal.
-
-Para arrancar la revancha sin interferir con el servidor principal:
-
-```bash
-.venv/bin/python -m uvicorn main:app --app-dir ai-version --port 8002
-```
-
-Abrir `http://localhost:8002/docs`. El diff está guardado en
-[docs/ai-diff.patch](docs/ai-diff.patch).
-
-La revancha también pasó el ciclo real con curl en el puerto 8002;
-la salida está en [docs/ai-curl-output.txt](docs/ai-curl-output.txt).
-
-## Referencias
-
-- [Primeros pasos de FastAPI](https://fastapi.tiangolo.com/tutorial/first-steps/)
-- [Manejo de errores y validación](https://fastapi.tiangolo.com/tutorial/handling-errors/)
-- [Metadatos y documentación](https://fastapi.tiangolo.com/tutorial/metadata/)
+- [FastAPI First Steps](https://fastapi.tiangolo.com/tutorial/first-steps/)
+- [Handling Errors and Validation](https://fastapi.tiangolo.com/tutorial/handling-errors/)
+- [Metadata and Docs](https://fastapi.tiangolo.com/tutorial/metadata/)

@@ -1,5 +1,6 @@
-"""Prueba real de Swagger. Requiere playwright y Chromium (solo desarrollo)."""
+"""Real Swagger check. Requires playwright and Chromium (development only)."""
 import json
+import os
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -8,7 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+    # PLAYWRIGHT_EXECUTABLE lets you reuse a Chromium that is already installed.
+    browser = p.chromium.launch(headless=True, args=["--no-sandbox"],
+                                executable_path=os.environ.get("PLAYWRIGHT_EXECUTABLE"))
     page = browser.new_page(viewport={"width": 1440, "height": 1100})
     page.goto("http://127.0.0.1:8000/docs")
     page.locator(".opblock").first.wait_for()
@@ -30,7 +33,7 @@ with sync_playwright() as p:
         print(method.upper(), path, response.status)
         return response, block
 
-    created, post_block = execute("post", "/tasks", {"title": "Tarea desde Swagger"})
+    created, post_block = execute("post", "/tasks", {"title": "Task from Swagger"})
     assert created.status == 201
     task_id = created.json()["id"]
     listed, _ = execute("get", "/tasks")
@@ -40,11 +43,13 @@ with sync_playwright() as p:
     deleted, _ = execute("delete", "/tasks/{task_id}", task_id=task_id)
     assert deleted.status == 204 and deleted.body() == b""
 
-    # Mostrar todos los endpoints y una respuesta real de POST en la captura.
+    # Show every endpoint and a real POST response in the screenshot.
     while page.locator(".opblock.is-open").count():
         page.locator(".opblock.is-open .opblock-summary").first.click()
     post_block.locator(".opblock-summary").click()
     post_block.locator(".live-responses-table").wait_for()
     (ROOT / "docs").mkdir(exist_ok=True)
-    page.screenshot(path=str(ROOT / "docs/swagger.png"), full_page=True)
+    output = ROOT / os.environ.get("SWAGGER_SCREENSHOT", "docs/swagger.png")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    page.screenshot(path=str(output), full_page=True)
     browser.close()

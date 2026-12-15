@@ -1,12 +1,12 @@
-"""Primera variante generada por IA: conservar sus errores para compararlos."""
+"""First AI-generated variant: its mistakes are kept on purpose for comparison."""
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 app = FastAPI(title="Task API", version="1.0")
 tasks = [
-    {"id": 1, "title": "Estudiar Python", "done": False},
-    {"id": 2, "title": "Crear mi primera API", "done": False},
-    {"id": 3, "title": "Leer la consigna", "done": True},
+    {"id": 1, "title": "Study Python", "done": False},
+    {"id": 2, "title": "Build my first API", "done": False},
+    {"id": 3, "title": "Read the assignment", "done": True},
 ]
 
 

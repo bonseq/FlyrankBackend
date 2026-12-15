@@ -11,23 +11,23 @@ def test_root_health_and_seed(client):
 
 
 def test_complete_crud(client):
-    r = client("POST", "/tasks", json={"title": "Comprar leche"})
+    r = client("POST", "/tasks", json={"title": "Buy milk"})
     assert r.status_code == 201
     task = r.json()
     assert task["done"] is False
     path = f"/tasks/{task['id']}"
     assert client("GET", path).json() == task
     assert task in client("GET", "/tasks").json()
-    r = client("PUT", path, json={"title": "Comprar pan"})
-    assert r.status_code == 200 and r.json()["title"] == "Comprar pan"
+    r = client("PUT", path, json={"title": "Buy bread"})
+    assert r.status_code == 200 and r.json()["title"] == "Buy bread"
     r = client("PUT", path, json={"done": True})
     assert r.status_code == 200 and r.json()["done"] is True
-    assert r.json()["title"] == "Comprar pan"
+    assert r.json()["title"] == "Buy bread"
     r = client("DELETE", path)
     assert r.status_code == 204 and r.content == b""
     assert client("GET", path).status_code == 404
     assert all(t["id"] != task["id"] for t in client("GET", "/tasks").json())
-    assert client("POST", "/tasks", json={"title": "Nueva"}).json()["id"] > task["id"]
+    assert client("POST", "/tasks", json={"title": "New one"}).json()["id"] > task["id"]
 
 
 @pytest.mark.parametrize("method", ["GET", "PUT", "DELETE"])
@@ -39,8 +39,8 @@ def test_unknown_id(client, method):
 
 
 @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
-                                  {"title": 1}, {"title": True}, [], "texto",
-                                  {"title": "Bien", "id": 20}, {"title": "Bien", "done": True}])
+                                  {"title": 1}, {"title": True}, [], "text",
+                                  {"title": "Fine", "id": 20}, {"title": "Fine", "done": True}])
 def test_invalid_post(client, body):
     before = client("GET", "/tasks").json()
     r = client("POST", "/tasks", json=body)
@@ -50,7 +50,7 @@ def test_invalid_post(client, body):
 
 @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
                                   {"title": 123}, {"done": None}, {"done": "false"},
-                                  {"done": 1}, {"id": 2}, {"title": "Bien", "done": "true"}, []])
+                                  {"done": 1}, {"id": 2}, {"title": "Fine", "done": "true"}, []])
 def test_invalid_put(client, body):
     before = client("GET", "/tasks/1").json()
     r = client("PUT", "/tasks/1", json=body)
@@ -66,10 +66,10 @@ def test_missing_and_malformed_body(client, method, path):
 
 
 def test_trim_and_combined_update(client):
-    assert client("POST", "/tasks", json={"title": "  Comprar pan  "}).json()["title"] == "Comprar pan"
-    r = client("PUT", "/tasks/1", json={"title": "  Listo  ", "done": True})
+    assert client("POST", "/tasks", json={"title": "  Buy bread  "}).json()["title"] == "Buy bread"
+    r = client("PUT", "/tasks/1", json={"title": "  Ready  ", "done": True})
     assert r.status_code == 200
-    assert r.json() == {"id": 1, "title": "Listo", "done": True}
+    assert r.json() == {"id": 1, "title": "Ready", "done": True}
 
 
 def test_swagger_contract(client):

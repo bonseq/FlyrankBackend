@@ -1,4 +1,4 @@
-"""Ejecuta el ciclo CRUD con curl -i contra el servidor real."""
+"""Run the CRUD cycle with curl -i against the real server."""
 import json
 import argparse
 import subprocess
@@ -31,11 +31,11 @@ def call(method, path, expected, body=None):
 
 call("GET", "/", 200)
 call("GET", "/health", 200)
-created = call("POST", "/tasks", 201, {"title": "Tarea desde curl"})
+created = call("POST", "/tasks", 201, {"title": "Task from curl"})
 path = f"/tasks/{created['id']}"
 assert created in call("GET", "/tasks", 200)
 assert call("GET", path, 200) == created
-call("PUT", path, 200, {"title": "Tarea actualizada", "done": True})
+call("PUT", path, 200, {"title": "Updated task", "done": True})
 call("DELETE", path, 204)
 call("GET", path, 404)
 call("POST", "/tasks", 400, {})

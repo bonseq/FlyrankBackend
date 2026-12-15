@@ -8,13 +8,13 @@ from models import Error, Task, TaskCreate, TaskUpdate
 
 app = FastAPI(
     title="Task API", version="1.0",
-    description="API de tareas pendientes. Los datos se guardan en memoria y se pierden al reiniciar.",
+    description="To-do task API. Data is kept in memory and is lost on restart.",
     responses={400: {"model": Error}, 404: {"model": Error}},
 )
 
 
 def custom_openapi():
-    """Documentar 400 en lugar del 422 que FastAPI añade por defecto."""
+    """Document 400 instead of the 422 that FastAPI adds by default."""
     if app.openapi_schema is None:
         schema = get_openapi(title=app.title, version=app.version,
                              description=app.description, routes=app.routes)
@@ -28,9 +28,9 @@ def custom_openapi():
 app.openapi = custom_openapi
 
 tasks = [
-    {"id": 1, "title": "Estudiar Python", "done": False},
-    {"id": 2, "title": "Crear mi primera API", "done": False},
-    {"id": 3, "title": "Leer la consigna", "done": True},
+    {"id": 1, "title": "Study Python", "done": False},
+    {"id": 2, "title": "Build my first API", "done": False},
+    {"id": 3, "title": "Read the assignment", "done": True},
 ]
 next_id = 4
 
@@ -54,27 +54,27 @@ def find_task(task_id: int):
     raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
 
 
-@app.get("/", summary="Información de la API", description="Devuelve el nombre, la versión y el recurso principal.")
+@app.get("/", summary="API information", description="Returns the name, the version and the main resource.")
 async def root():
     return {"name": "Task API", "version": "1.0", "endpoints": ["/tasks"]}
 
 
-@app.get("/health", summary="Estado del servidor", description="Comprueba que el servidor está encendido.")
+@app.get("/health", summary="Server status", description="Checks that the server is up.")
 async def health():
     return {"status": "ok"}
 
 
-@app.get("/tasks", response_model=list[Task], summary="Listar tareas", description="Devuelve las tareas guardadas en memoria.")
+@app.get("/tasks", response_model=list[Task], summary="List tasks", description="Returns the tasks stored in memory.")
 async def list_tasks():
     return tasks
 
 
-@app.get("/tasks/{task_id}", response_model=Task, summary="Consultar una tarea", description="Busca por id; devuelve 404 si no existe.")
+@app.get("/tasks/{task_id}", response_model=Task, summary="Get one task", description="Looks up a task by id; returns 404 if it does not exist.")
 async def get_task(task_id: int):
     return find_task(task_id)
 
 
-@app.post("/tasks", status_code=201, response_model=Task, summary="Crear una tarea", description="Asigna un id nuevo y done=false. El título debe ser texto no vacío.")
+@app.post("/tasks", status_code=201, response_model=Task, summary="Create a task", description="Assigns a new id and done=false. The title must be a non-empty string.")
 async def create_task(body: TaskCreate):
     global next_id
     task = {"id": next_id, "title": body.title, "done": False}
@@ -83,14 +83,14 @@ async def create_task(body: TaskCreate):
     return task
 
 
-@app.put("/tasks/{task_id}", response_model=Task, summary="Modificar una tarea", description="Actualiza title y/o done. Los campos omitidos mantienen su valor. Un cuerpo vacío devuelve 400.")
+@app.put("/tasks/{task_id}", response_model=Task, summary="Update a task", description="Updates title and/or done. Omitted fields keep their value. An empty body returns 400.")
 async def update_task(task_id: int, body: TaskUpdate):
     task = find_task(task_id)
     task.update(body.model_dump(exclude_unset=True))
     return task
 
 
-@app.delete("/tasks/{task_id}", status_code=204, summary="Eliminar una tarea", description="Elimina por id y devuelve 204 sin cuerpo; si no existe, 404.")
+@app.delete("/tasks/{task_id}", status_code=204, summary="Delete a task", description="Deletes by id and returns 204 with no body; 404 if it does not exist.")
 async def delete_task(task_id: int):
     tasks.remove(find_task(task_id))
     return Response(status_code=204)

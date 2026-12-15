@@ -1,4 +1,4 @@
-"""Demuestra que las tareas nuevas desaparecen al reiniciar el proceso."""
+"""Show that new tasks disappear when the process restarts."""
 import json
 import subprocess
 import sys
@@ -28,14 +28,14 @@ def server():
     try:
         for _ in range(50):
             if process.poll() is not None:
-                raise RuntimeError("El servidor de prueba no pudo arrancar")
+                raise RuntimeError("The test server could not start")
             try:
                 request("/health")
                 break
             except (URLError, TimeoutError):
                 time.sleep(0.1)
         else:
-            raise RuntimeError("El servidor no respondió")
+            raise RuntimeError("The server did not respond")
         yield
     finally:
         process.terminate()
@@ -43,8 +43,8 @@ def server():
 
 
 with server():
-    request("/tasks", {"title": "Esta tarea desaparece al reiniciar"})
+    request("/tasks", {"title": "This task disappears on restart"})
     assert len(request("/tasks")) == 4
 with server():
     assert len(request("/tasks")) == 3
-print("Reinicio real: 4 tareas antes; 3 tareas iniciales después. Memoria no persistente comprobada.")
+print("Real restart: 4 tasks before; 3 initial tasks after. Non-persistent memory confirmed.")

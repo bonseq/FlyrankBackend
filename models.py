@@ -13,7 +13,7 @@ class Error(BaseModel):
 
 class TaskCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    title: str = Field(strict=True, min_length=1, examples=["Comprar leche"])
+    title: str = Field(strict=True, min_length=1, examples=["Buy milk"])
 
 
 class TaskUpdate(TaskCreate):

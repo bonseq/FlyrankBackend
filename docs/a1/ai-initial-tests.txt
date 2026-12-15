@@ -1,0 +1,516 @@
+.FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                                          [100%]
+=================================== FAILURES ===================================
+______________________________ test_complete_crud ______________________________
+
+client = <function client.<locals>.request at 0x79b9ffdd47c0>
+
+    def test_complete_crud(client):
+        r = client("POST", "/tasks", json={"title": "Buy milk"})
+        assert r.status_code == 201
+        task = r.json()
+        assert task["done"] is False
+        path = f"/tasks/{task['id']}"
+        assert client("GET", path).json() == task
+        assert task in client("GET", "/tasks").json()
+        r = client("PUT", path, json={"title": "Buy bread"})
+        assert r.status_code == 200 and r.json()["title"] == "Buy bread"
+        r = client("PUT", path, json={"done": True})
+        assert r.status_code == 200 and r.json()["done"] is True
+        assert r.json()["title"] == "Buy bread"
+        r = client("DELETE", path)
+        assert r.status_code == 204 and r.content == b""
+        assert client("GET", path).status_code == 404
+        assert all(t["id"] != task["id"] for t in client("GET", "/tasks").json())
+>       assert client("POST", "/tasks", json={"title": "New one"}).json()["id"] > task["id"]
+E       assert 4 > 4
+
+tests/test_contract.py:30: AssertionError
+_____________________________ test_unknown_id[GET] _____________________________
+
+client = <function client.<locals>.request at 0x79b9ffc2ccc0>, method = 'GET'
+
+    @pytest.mark.parametrize("method", ["GET", "PUT", "DELETE"])
+    def test_unknown_id(client, method):
+        kwargs = {"json": {"done": True}} if method == "PUT" else {}
+        r = client(method, "/tasks/99", **kwargs)
+        assert r.status_code == 404
+>       assert r.json() == {"error": "Task 99 not found"}
+E       AssertionError: assert {'detail': 'T...99 not found'} == {'error': 'Task 99 not found'}
+E         
+E         Left contains 1 more item:
+E         {'detail': 'Task 99 not found'}
+E         Right contains 1 more item:
+E         {'error': 'Task 99 not found'}
+E         Use -v to get more diff
+
+tests/test_contract.py:38: AssertionError
+_____________________________ test_unknown_id[PUT] _____________________________
+
+client = <function client.<locals>.request at 0x79b9ffc2e520>, method = 'PUT'
+
+    @pytest.mark.parametrize("method", ["GET", "PUT", "DELETE"])
+    def test_unknown_id(client, method):
+        kwargs = {"json": {"done": True}} if method == "PUT" else {}
+        r = client(method, "/tasks/99", **kwargs)
+        assert r.status_code == 404
+>       assert r.json() == {"error": "Task 99 not found"}
+E       AssertionError: assert {'detail': 'T...99 not found'} == {'error': 'Task 99 not found'}
+E         
+E         Left contains 1 more item:
+E         {'detail': 'Task 99 not found'}
+E         Right contains 1 more item:
+E         {'error': 'Task 99 not found'}
+E         Use -v to get more diff
+
+tests/test_contract.py:38: AssertionError
+___________________________ test_unknown_id[DELETE] ____________________________
+
+client = <function client.<locals>.request at 0x79b9ffdd47c0>, method = 'DELETE'
+
+    @pytest.mark.parametrize("method", ["GET", "PUT", "DELETE"])
+    def test_unknown_id(client, method):
+        kwargs = {"json": {"done": True}} if method == "PUT" else {}
+        r = client(method, "/tasks/99", **kwargs)
+        assert r.status_code == 404
+>       assert r.json() == {"error": "Task 99 not found"}
+E       AssertionError: assert {'detail': 'T...99 not found'} == {'error': 'Task 99 not found'}
+E         
+E         Left contains 1 more item:
+E         {'detail': 'Task 99 not found'}
+E         Right contains 1 more item:
+E         {'error': 'Task 99 not found'}
+E         Use -v to get more diff
+
+tests/test_contract.py:38: AssertionError
+___________________________ test_invalid_post[body0] ___________________________
+
+client = <function client.<locals>.request at 0x79b9ffc59e40>, body = {}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 1}, {"title": True}, [], "text",
+                                      {"title": "Fine", "id": 20}, {"title": "Fine", "done": True}])
+    def test_invalid_post(client, body):
+        before = client("GET", "/tasks").json()
+        r = client("POST", "/tasks", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (422 == 400)
+E        +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+
+tests/test_contract.py:47: AssertionError
+___________________________ test_invalid_post[body1] ___________________________
+
+client = <function client.<locals>.request at 0x79b9ffc5b380>
+body = {'title': ''}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 1}, {"title": True}, [], "text",
+                                      {"title": "Fine", "id": 20}, {"title": "Fine", "done": True}])
+    def test_invalid_post(client, body):
+        before = client("GET", "/tasks").json()
+        r = client("POST", "/tasks", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (201 == 400)
+E        +  where 201 = <Response [201 Created]>.status_code
+
+tests/test_contract.py:47: AssertionError
+___________________________ test_invalid_post[body2] ___________________________
+
+client = <function client.<locals>.request at 0x79b9ffcbd080>
+body = {'title': '  '}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 1}, {"title": True}, [], "text",
+                                      {"title": "Fine", "id": 20}, {"title": "Fine", "done": True}])
+    def test_invalid_post(client, body):
+        before = client("GET", "/tasks").json()
+        r = client("POST", "/tasks", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (201 == 400)
+E        +  where 201 = <Response [201 Created]>.status_code
+
+tests/test_contract.py:47: AssertionError
+___________________________ test_invalid_post[body3] ___________________________
+
+client = <function client.<locals>.request at 0x79b9ffcbe7a0>
+body = {'title': None}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 1}, {"title": True}, [], "text",
+                                      {"title": "Fine", "id": 20}, {"title": "Fine", "done": True}])
+    def test_invalid_post(client, body):
+        before = client("GET", "/tasks").json()
+        r = client("POST", "/tasks", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (422 == 400)
+E        +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+
+tests/test_contract.py:47: AssertionError
+___________________________ test_invalid_post[body4] ___________________________
+
+client = <function client.<locals>.request at 0x79b9ffcbfec0>
+body = {'title': 1}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 1}, {"title": True}, [], "text",
+                                      {"title": "Fine", "id": 20}, {"title": "Fine", "done": True}])
+    def test_invalid_post(client, body):
+        before = client("GET", "/tasks").json()
+        r = client("POST", "/tasks", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (422 == 400)
+E        +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+
+tests/test_contract.py:47: AssertionError
+___________________________ test_invalid_post[body5] ___________________________
+
+client = <function client.<locals>.request at 0x79b9ffc59bc0>
+body = {'title': True}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 1}, {"title": True}, [], "text",
+                                      {"title": "Fine", "id": 20}, {"title": "Fine", "done": True}])
+    def test_invalid_post(client, body):
+        before = client("GET", "/tasks").json()
+        r = client("POST", "/tasks", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (422 == 400)
+E        +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+
+tests/test_contract.py:47: AssertionError
+___________________________ test_invalid_post[body6] ___________________________
+
+client = <function client.<locals>.request at 0x79b9ffcd2520>, body = []
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 1}, {"title": True}, [], "text",
+                                      {"title": "Fine", "id": 20}, {"title": "Fine", "done": True}])
+    def test_invalid_post(client, body):
+        before = client("GET", "/tasks").json()
+        r = client("POST", "/tasks", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (422 == 400)
+E        +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+
+tests/test_contract.py:47: AssertionError
+___________________________ test_invalid_post[text] ____________________________
+
+client = <function client.<locals>.request at 0x79b9ffcd3ce0>, body = 'text'
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 1}, {"title": True}, [], "text",
+                                      {"title": "Fine", "id": 20}, {"title": "Fine", "done": True}])
+    def test_invalid_post(client, body):
+        before = client("GET", "/tasks").json()
+        r = client("POST", "/tasks", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (422 == 400)
+E        +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+
+tests/test_contract.py:47: AssertionError
+___________________________ test_invalid_post[body8] ___________________________
+
+client = <function client.<locals>.request at 0x79b9ffb314e0>
+body = {'title': 'Fine', 'id': 20}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 1}, {"title": True}, [], "text",
+                                      {"title": "Fine", "id": 20}, {"title": "Fine", "done": True}])
+    def test_invalid_post(client, body):
+        before = client("GET", "/tasks").json()
+        r = client("POST", "/tasks", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (201 == 400)
+E        +  where 201 = <Response [201 Created]>.status_code
+
+tests/test_contract.py:47: AssertionError
+___________________________ test_invalid_post[body9] ___________________________
+
+client = <function client.<locals>.request at 0x79b9ffb33920>
+body = {'title': 'Fine', 'done': True}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 1}, {"title": True}, [], "text",
+                                      {"title": "Fine", "id": 20}, {"title": "Fine", "done": True}])
+    def test_invalid_post(client, body):
+        before = client("GET", "/tasks").json()
+        r = client("POST", "/tasks", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (201 == 400)
+E        +  where 201 = <Response [201 Created]>.status_code
+
+tests/test_contract.py:47: AssertionError
+___________________________ test_invalid_put[body0] ____________________________
+
+client = <function client.<locals>.request at 0x79b9ffcd2de0>, body = {}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 123}, {"done": None}, {"done": "false"},
+                                      {"done": 1}, {"id": 2}, {"title": "Fine", "done": "true"}, []])
+    def test_invalid_put(client, body):
+        before = client("GET", "/tasks/1").json()
+        r = client("PUT", "/tasks/1", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (200 == 400)
+E        +  where 200 = <Response [200 OK]>.status_code
+
+tests/test_contract.py:57: AssertionError
+___________________________ test_invalid_put[body1] ____________________________
+
+client = <function client.<locals>.request at 0x79b9ffcbfe20>
+body = {'title': ''}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 123}, {"done": None}, {"done": "false"},
+                                      {"done": 1}, {"id": 2}, {"title": "Fine", "done": "true"}, []])
+    def test_invalid_put(client, body):
+        before = client("GET", "/tasks/1").json()
+        r = client("PUT", "/tasks/1", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (200 == 400)
+E        +  where 200 = <Response [200 OK]>.status_code
+
+tests/test_contract.py:57: AssertionError
+___________________________ test_invalid_put[body2] ____________________________
+
+client = <function client.<locals>.request at 0x79b9ffb63a60>
+body = {'title': '  '}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 123}, {"done": None}, {"done": "false"},
+                                      {"done": 1}, {"id": 2}, {"title": "Fine", "done": "true"}, []])
+    def test_invalid_put(client, body):
+        before = client("GET", "/tasks/1").json()
+        r = client("PUT", "/tasks/1", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (200 == 400)
+E        +  where 200 = <Response [200 OK]>.status_code
+
+tests/test_contract.py:57: AssertionError
+___________________________ test_invalid_put[body3] ____________________________
+
+client = <function client.<locals>.request at 0x79b9ffba1260>
+body = {'title': None}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 123}, {"done": None}, {"done": "false"},
+                                      {"done": 1}, {"id": 2}, {"title": "Fine", "done": "true"}, []])
+    def test_invalid_put(client, body):
+        before = client("GET", "/tasks/1").json()
+        r = client("PUT", "/tasks/1", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (200 == 400)
+E        +  where 200 = <Response [200 OK]>.status_code
+
+tests/test_contract.py:57: AssertionError
+___________________________ test_invalid_put[body4] ____________________________
+
+client = <function client.<locals>.request at 0x79b9ffba2a20>
+body = {'title': 123}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 123}, {"done": None}, {"done": "false"},
+                                      {"done": 1}, {"id": 2}, {"title": "Fine", "done": "true"}, []])
+    def test_invalid_put(client, body):
+        before = client("GET", "/tasks/1").json()
+        r = client("PUT", "/tasks/1", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (422 == 400)
+E        +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+
+tests/test_contract.py:57: AssertionError
+___________________________ test_invalid_put[body5] ____________________________
+
+client = <function client.<locals>.request at 0x79b9ffbdc220>
+body = {'done': None}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 123}, {"done": None}, {"done": "false"},
+                                      {"done": 1}, {"id": 2}, {"title": "Fine", "done": "true"}, []])
+    def test_invalid_put(client, body):
+        before = client("GET", "/tasks/1").json()
+        r = client("PUT", "/tasks/1", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (200 == 400)
+E        +  where 200 = <Response [200 OK]>.status_code
+
+tests/test_contract.py:57: AssertionError
+___________________________ test_invalid_put[body6] ____________________________
+
+client = <function client.<locals>.request at 0x79b9ffba1260>
+body = {'done': 'false'}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 123}, {"done": None}, {"done": "false"},
+                                      {"done": 1}, {"id": 2}, {"title": "Fine", "done": "true"}, []])
+    def test_invalid_put(client, body):
+        before = client("GET", "/tasks/1").json()
+        r = client("PUT", "/tasks/1", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (200 == 400)
+E        +  where 200 = <Response [200 OK]>.status_code
+
+tests/test_contract.py:57: AssertionError
+___________________________ test_invalid_put[body7] ____________________________
+
+client = <function client.<locals>.request at 0x79b9ffbdc360>
+body = {'done': 1}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 123}, {"done": None}, {"done": "false"},
+                                      {"done": 1}, {"id": 2}, {"title": "Fine", "done": "true"}, []])
+    def test_invalid_put(client, body):
+        before = client("GET", "/tasks/1").json()
+        r = client("PUT", "/tasks/1", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (200 == 400)
+E        +  where 200 = <Response [200 OK]>.status_code
+
+tests/test_contract.py:57: AssertionError
+___________________________ test_invalid_put[body8] ____________________________
+
+client = <function client.<locals>.request at 0x79b9ffa20360>, body = {'id': 2}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 123}, {"done": None}, {"done": "false"},
+                                      {"done": 1}, {"id": 2}, {"title": "Fine", "done": "true"}, []])
+    def test_invalid_put(client, body):
+        before = client("GET", "/tasks/1").json()
+        r = client("PUT", "/tasks/1", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (200 == 400)
+E        +  where 200 = <Response [200 OK]>.status_code
+
+tests/test_contract.py:57: AssertionError
+___________________________ test_invalid_put[body9] ____________________________
+
+client = <function client.<locals>.request at 0x79b9ffa21b20>
+body = {'title': 'Fine', 'done': 'true'}
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 123}, {"done": None}, {"done": "false"},
+                                      {"done": 1}, {"id": 2}, {"title": "Fine", "done": "true"}, []])
+    def test_invalid_put(client, body):
+        before = client("GET", "/tasks/1").json()
+        r = client("PUT", "/tasks/1", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (200 == 400)
+E        +  where 200 = <Response [200 OK]>.status_code
+
+tests/test_contract.py:57: AssertionError
+___________________________ test_invalid_put[body10] ___________________________
+
+client = <function client.<locals>.request at 0x79b9ffa232e0>, body = []
+
+    @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "  "}, {"title": None},
+                                      {"title": 123}, {"done": None}, {"done": "false"},
+                                      {"done": 1}, {"id": 2}, {"title": "Fine", "done": "true"}, []])
+    def test_invalid_put(client, body):
+        before = client("GET", "/tasks/1").json()
+        r = client("PUT", "/tasks/1", json=body)
+>       assert r.status_code == 400 and isinstance(r.json().get("error"), str)
+E       assert (422 == 400)
+E        +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+
+tests/test_contract.py:57: AssertionError
+_________________ test_missing_and_malformed_body[POST-/tasks] _________________
+
+client = <function client.<locals>.request at 0x79b9ffa4c9a0>, method = 'POST'
+path = '/tasks'
+
+    @pytest.mark.parametrize("method,path", [("POST", "/tasks"), ("PUT", "/tasks/1")])
+    def test_missing_and_malformed_body(client, method, path):
+        for kwargs in [{}, {"content": "{", "headers": {"Content-Type": "application/json"}}]:
+            r = client(method, path, **kwargs)
+>           assert r.status_code == 400 and "error" in r.json()
+E           assert (422 == 400)
+E            +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+
+tests/test_contract.py:65: AssertionError
+________________ test_missing_and_malformed_body[PUT-/tasks/1] _________________
+
+client = <function client.<locals>.request at 0x79b9ffa21b20>, method = 'PUT'
+path = '/tasks/1'
+
+    @pytest.mark.parametrize("method,path", [("POST", "/tasks"), ("PUT", "/tasks/1")])
+    def test_missing_and_malformed_body(client, method, path):
+        for kwargs in [{}, {"content": "{", "headers": {"Content-Type": "application/json"}}]:
+            r = client(method, path, **kwargs)
+>           assert r.status_code == 400 and "error" in r.json()
+E           assert (422 == 400)
+E            +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+
+tests/test_contract.py:65: AssertionError
+________________________ test_trim_and_combined_update _________________________
+
+client = <function client.<locals>.request at 0x79b9ffa4e200>
+
+    def test_trim_and_combined_update(client):
+>       assert client("POST", "/tasks", json={"title": "  Buy bread  "}).json()["title"] == "Buy bread"
+E       AssertionError: assert '  Buy bread  ' == 'Buy bread'
+E         
+E         - Buy bread
+E         +   Buy bread  
+E         ? ++         ++
+
+tests/test_contract.py:69: AssertionError
+____________________________ test_swagger_contract _____________________________
+
+client = <function client.<locals>.request at 0x79b9ffaa8f40>
+
+    def test_swagger_contract(client):
+        assert client("GET", "/docs").status_code == 200
+        schema = client("GET", "/openapi.json").json()
+        expected = {"/": ["get"], "/health": ["get"], "/tasks": ["get", "post"],
+                    "/tasks/{task_id}": ["get", "put", "delete"]}
+        for path, methods in expected.items():
+            for method in methods:
+                operation = schema["paths"][path][method]
+>               assert operation.get("description")
+E               AssertionError: assert None
+E                +  where None = <built-in method get of dict object at 0x79b9ffcdb840>('description')
+E                +    where <built-in method get of dict object at 0x79b9ffcdb840> = {'summary': 'Root', 'operationId': 'root__get', 'responses': {'200': {'description': 'Successful Response', 'content': {'application/json': {'schema': {}}}}}}.get
+
+tests/test_contract.py:83: AssertionError
+_____________________________ test_non_numeric_id ______________________________
+
+client = <function client.<locals>.request at 0x79b9ffaaa660>
+
+    def test_non_numeric_id(client):
+        r = client("GET", "/tasks/abc")
+>       assert r.status_code == 400 and "error" in r.json()
+E       assert (422 == 400)
+E        +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+
+tests/test_contract.py:91: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_contract.py::test_complete_crud - assert 4 > 4
+FAILED tests/test_contract.py::test_unknown_id[GET] - AssertionError: assert ...
+FAILED tests/test_contract.py::test_unknown_id[PUT] - AssertionError: assert ...
+FAILED tests/test_contract.py::test_unknown_id[DELETE] - AssertionError: asse...
+FAILED tests/test_contract.py::test_invalid_post[body0] - assert (422 == 400)
+FAILED tests/test_contract.py::test_invalid_post[body1] - assert (201 == 400)
+FAILED tests/test_contract.py::test_invalid_post[body2] - assert (201 == 400)
+FAILED tests/test_contract.py::test_invalid_post[body3] - assert (422 == 400)
+FAILED tests/test_contract.py::test_invalid_post[body4] - assert (422 == 400)
+FAILED tests/test_contract.py::test_invalid_post[body5] - assert (422 == 400)
+FAILED tests/test_contract.py::test_invalid_post[body6] - assert (422 == 400)
+FAILED tests/test_contract.py::test_invalid_post[text] - assert (422 == 400)
+FAILED tests/test_contract.py::test_invalid_post[body8] - assert (201 == 400)
+FAILED tests/test_contract.py::test_invalid_post[body9] - assert (201 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body0] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body1] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body2] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body3] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body4] - assert (422 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body5] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body6] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body7] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body8] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body9] - assert (200 == 400)
+FAILED tests/test_contract.py::test_invalid_put[body10] - assert (422 == 400)
+FAILED tests/test_contract.py::test_missing_and_malformed_body[POST-/tasks]
+FAILED tests/test_contract.py::test_missing_and_malformed_body[PUT-/tasks/1]
+FAILED tests/test_contract.py::test_trim_and_combined_update - AssertionError...
+FAILED tests/test_contract.py::test_swagger_contract - AssertionError: assert...
+FAILED tests/test_contract.py::test_non_numeric_id - assert (422 == 400)
+30 failed, 1 passed in 0.36s
