@@ -3,7 +3,10 @@ __pycache__/
 .pytest_cache/
 *.py[cod]
 .env
+.env.*
+!.env.example
 .DS_Store
-# Local SQLite database: created automatically, each clone starts fresh
+# Local SQLite database (from Assignment 2)
 tasks.db
 tasks.db-journal
+task.db
