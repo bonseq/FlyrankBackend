@@ -1,8 +1,8 @@
-"""Tests for optional SQL extras (search, filter, sort, stats) and database indexes."""
-import sqlite3
+"""Tests for optional PostgreSQL extras (search, filter, sort, stats) and indexes."""
+import psycopg
 
 
-def test_search_with_sql_like(client):
+def test_search_with_sql_ilike(client):
     client("POST", "/tasks", json={"title": "Buy milk"})
     client("POST", "/tasks", json={"title": "Buy almond MILK"})
     client("POST", "/tasks", json={"title": "Walk the dog"})
@@ -58,7 +58,7 @@ def test_invalid_query_params_return_400(client):
 def test_stats_computed_in_sql(client):
     assert client("GET", "/stats").json() == {"total": 3, "completed": 1, "pending": 2}
 
-    created = client("POST", "/tasks", json={"title": "Finish Week 3"}).json()
+    created = client("POST", "/tasks", json={"title": "Finish Week 4"}).json()
     assert client("GET", "/stats").json() == {"total": 4, "completed": 1, "pending": 3}
 
     client("PUT", f"/tasks/{created['id']}", json={"done": True})
@@ -69,20 +69,13 @@ def test_stats_computed_in_sql(client):
     assert client("GET", "/stats").json() == {"total": 0, "completed": 0, "pending": 0}
 
 
-def test_indexes_exist_and_query_plan_uses_done_index(db_file, client):
-    with sqlite3.connect(db_file) as connection:
+def test_postgres_indexes_exist(db_url, client):
+    with psycopg.connect(db_url) as conn:
         indexes = {
             row[0]
-            for row in connection.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'tasks'"
+            for row in conn.execute(
+                "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'tasks'"
             ).fetchall()
         }
-        plan = " ".join(
-            row[3]
-            for row in connection.execute(
-                "EXPLAIN QUERY PLAN SELECT id, title, done FROM tasks WHERE done = 1"
-            ).fetchall()
-        )
     assert "idx_tasks_done" in indexes
     assert "idx_tasks_title" in indexes
-    assert "idx_tasks_done" in plan

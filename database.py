@@ -1,12 +1,12 @@
-"""PostgreSQL repository layer (Stage 1: connection via .env, schema init & seed).
+"""PostgreSQL repository layer for Task API.
 
-Every line that talks to the database lives in this module so main.py routes
-stay completely unchanged across storage swaps (memory -> SQLite -> Postgres).
+Every line that talks to PostgreSQL lives in this module so the HTTP routes in
+main.py stay unchanged across storage swaps (memory -> SQLite -> PostgreSQL).
+All user values are passed separately via psycopg's ``%s`` placeholders.
 """
 import os
 from contextlib import contextmanager
 from pathlib import Path
-import sqlite3
 
 from dotenv import load_dotenv
 import psycopg
@@ -14,7 +14,6 @@ from psycopg.rows import dict_row
 
 ROOT = Path(__file__).resolve().parent
 INIT_SQL_PATH = ROOT / "sql" / "init.sql"
-DEFAULT_SQLITE_PATH = ROOT / "tasks.db"
 
 SEED_TASKS = [
     ("Study Python", False),
@@ -24,7 +23,7 @@ SEED_TASKS = [
 
 SEED_ADVISORY_LOCK_KEY = 424201
 
-# Load local .env if present; existing OS environment variables always win.
+# Load local .env if present; existing OS environment variables always take precedence.
 load_dotenv(ROOT / ".env", override=False)
 
 
@@ -40,7 +39,7 @@ def database_url() -> str:
 
 @contextmanager
 def connect():
-    """Open a PostgreSQL connection with dict rows and close it reliably."""
+    """Open a PostgreSQL connection with dict rows and close it cleanly on exit."""
     with psycopg.connect(database_url(), row_factory=dict_row) as connection:
         yield connection
 
@@ -50,7 +49,7 @@ def init_db() -> None:
     schema_sql = INIT_SQL_PATH.read_text(encoding="utf-8")
     with connect() as connection:
         with connection.transaction():
-            # Serialize concurrent startups so two containers never seed twice.
+            # Serialize concurrent startups so two containers never double-seed.
             connection.execute("SELECT pg_advisory_xact_lock(%s)", (SEED_ADVISORY_LOCK_KEY,))
             for statement in schema_sql.split(";"):
                 stmt = statement.strip()
@@ -108,6 +107,43 @@ def get_task(task_id: int) -> dict | None:
     return _to_task(row) if row else None
 
 
+def create_task(title: str) -> dict:
+    """Insert a new task; PostgreSQL assigns the id and RETURNING hands it back."""
+    with connect() as connection:
+        row = connection.execute(
+            "INSERT INTO tasks (title, done) VALUES (%s, %s) RETURNING id, title, done",
+            (title, False),
+        ).fetchone()
+        connection.commit()
+    return _to_task(row)
+
+
+def update_task(task_id: int, changes: dict) -> dict | None:
+    """Apply a partial update atomically using SELECT ... FOR UPDATE."""
+    with connect() as connection:
+        with connection.transaction():
+            row = connection.execute(
+                "SELECT id, title, done FROM tasks WHERE id = %s FOR UPDATE",
+                (task_id,),
+            ).fetchone()
+            if row is None:
+                return None
+            task = {**_to_task(row), **changes}
+            updated = connection.execute(
+                "UPDATE tasks SET title = %s, done = %s WHERE id = %s RETURNING id, title, done",
+                (task["title"], task["done"], task_id),
+            ).fetchone()
+    return _to_task(updated)
+
+
+def delete_task(task_id: int) -> bool:
+    """Delete a task by id. Returns False when the id does not exist."""
+    with connect() as connection:
+        cursor = connection.execute("DELETE FROM tasks WHERE id = %s", (task_id,))
+        connection.commit()
+    return cursor.rowcount == 1
+
+
 def get_stats() -> dict:
     """Compute task counts directly in PostgreSQL using COUNT(*)."""
     with connect() as connection:
@@ -125,48 +161,3 @@ def get_stats() -> dict:
         "completed": row["completed"],
         "pending": row["pending"],
     }
-
-
-# --- Legacy SQLite write helpers (swapped to Postgres in Stage 3) ---
-
-def _sqlite_connect():
-    conn = sqlite3.connect(os.environ.get("TASKS_DB_PATH", DEFAULT_SQLITE_PATH))
-    conn.row_factory = sqlite3.Row
-    return conn
-
-
-def create_task(title: str) -> dict:
-    conn = _sqlite_connect()
-    try:
-        cur = conn.execute("INSERT INTO tasks (title, done) VALUES (?, ?)", (title, 0))
-        conn.commit()
-        return {"id": cur.lastrowid, "title": title, "done": False}
-    finally:
-        conn.close()
-
-
-def update_task(task_id: int, changes: dict) -> dict | None:
-    conn = _sqlite_connect()
-    try:
-        row = conn.execute("SELECT id, title, done FROM tasks WHERE id = ?", (task_id,)).fetchone()
-        if row is None:
-            return None
-        task = {**_to_task(row), **changes}
-        conn.execute(
-            "UPDATE tasks SET title = ?, done = ? WHERE id = ?",
-            (task["title"], int(task["done"]), task_id),
-        )
-        conn.commit()
-        return task
-    finally:
-        conn.close()
-
-
-def delete_task(task_id: int) -> bool:
-    conn = _sqlite_connect()
-    try:
-        cur = conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
-        conn.commit()
-        return cur.rowcount == 1
-    finally:
-        conn.close()
