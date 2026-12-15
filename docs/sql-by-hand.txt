@@ -1,0 +1,21 @@
+API running (one process for the whole session). Fresh tasks.db with the seed.
+GET /tasks -> [{"id": 1, "title": "Study Python", "done": false}, {"id": 2, "title": "Build my first API", "done": false}, {"id": 3, "title": "Read the assignment", "done": true}]
+
+sqlite> SELECT * FROM tasks;                   -- list every task
+  (1, 'Study Python', 0)
+  (2, 'Build my first API', 0)
+  (3, 'Read the assignment', 1)
+
+sqlite> SELECT * FROM tasks WHERE done = 1;    -- only completed tasks
+  (3, 'Read the assignment', 1)
+
+sqlite> SELECT COUNT(*) FROM tasks;            -- how many tasks are there?
+  (3,)
+
+sqlite> UPDATE tasks SET done = 1;             -- mark every task completed
+  3 row(s) changed
+  GET /tasks (same server, no restart) -> [{"id": 1, "title": "Study Python", "done": true}, {"id": 2, "title": "Build my first API", "done": true}, {"id": 3, "title": "Read the assignment", "done": true}]
+
+sqlite> DELETE FROM tasks WHERE done = 1;      -- delete all completed tasks
+  3 row(s) changed
+  GET /tasks (same server, no restart) -> []

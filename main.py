@@ -31,6 +31,7 @@ app.openapi = custom_openapi
 # Create tasks.db, the tasks table and the three example tasks if they are missing.
 db.init_db()
 
+
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
     error = exc.errors()[0]
