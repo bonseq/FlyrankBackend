@@ -65,19 +65,12 @@ def init_db() -> None:
                     )
 
 
-# --- Legacy SQLite CRUD helpers (swapped to Postgres in Stages 2 and 3) ---
-
-def _sqlite_connect():
-    conn = sqlite3.connect(os.environ.get("TASKS_DB_PATH", DEFAULT_SQLITE_PATH))
-    conn.row_factory = sqlite3.Row
-    return conn
-
-
-def _to_task(row) -> dict:
+def _to_task(row: dict) -> dict:
     return {"id": row["id"], "title": row["title"], "done": bool(row["done"])}
 
 
 def _escape_like(term: str) -> str:
+    """Escape LIKE wildcards so literal '%' and '_' characters match themselves."""
     return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
@@ -86,33 +79,60 @@ def list_tasks(
     done: bool | None = None,
     sort: str = "id",
 ) -> list[dict]:
-    conn = _sqlite_connect()
-    try:
-        rows = conn.execute("SELECT id, title, done FROM tasks ORDER BY id").fetchall()
-        return [_to_task(row) for row in rows]
-    finally:
-        conn.close()
+    clauses: list[str] = []
+    params: list[object] = []
 
+    if search is not None and search.strip() != "":
+        clauses.append("title ILIKE %s ESCAPE '\\'")
+        params.append(f"%{_escape_like(search.strip())}%")
+    if done is not None:
+        clauses.append("done = %s")
+        params.append(done)
 
-def get_stats() -> dict:
-    conn = _sqlite_connect()
-    try:
-        row = conn.execute(
-            "SELECT COUNT(*) AS total, COUNT(CASE WHEN done = 1 THEN 1 END) AS completed, "
-            "COUNT(CASE WHEN done = 0 THEN 1 END) AS pending FROM tasks"
-        ).fetchone()
-        return dict(row)
-    finally:
-        conn.close()
+    order_by = "LOWER(title), id" if sort == "title" else "id"
+    sql = "SELECT id, title, done FROM tasks"
+    if clauses:
+        sql += " WHERE " + " AND ".join(clauses)
+    sql += f" ORDER BY {order_by}"
+
+    with connect() as connection:
+        rows = connection.execute(sql, params).fetchall()
+    return [_to_task(row) for row in rows]
 
 
 def get_task(task_id: int) -> dict | None:
-    conn = _sqlite_connect()
-    try:
-        row = conn.execute("SELECT id, title, done FROM tasks WHERE id = ?", (task_id,)).fetchone()
-        return _to_task(row) if row else None
-    finally:
-        conn.close()
+    with connect() as connection:
+        row = connection.execute(
+            "SELECT id, title, done FROM tasks WHERE id = %s", (task_id,)
+        ).fetchone()
+    return _to_task(row) if row else None
+
+
+def get_stats() -> dict:
+    """Compute task counts directly in PostgreSQL using COUNT(*)."""
+    with connect() as connection:
+        row = connection.execute(
+            """
+            SELECT
+                COUNT(*) AS total,
+                COUNT(*) FILTER (WHERE done) AS completed,
+                COUNT(*) FILTER (WHERE NOT done) AS pending
+            FROM tasks
+            """
+        ).fetchone()
+    return {
+        "total": row["total"],
+        "completed": row["completed"],
+        "pending": row["pending"],
+    }
+
+
+# --- Legacy SQLite write helpers (swapped to Postgres in Stage 3) ---
+
+def _sqlite_connect():
+    conn = sqlite3.connect(os.environ.get("TASKS_DB_PATH", DEFAULT_SQLITE_PATH))
+    conn.row_factory = sqlite3.Row
+    return conn
 
 
 def create_task(title: str) -> dict:
