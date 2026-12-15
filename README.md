@@ -211,7 +211,9 @@ DELETE FROM tasks WHERE done = 1;   -- delete all completed tasks
 
 After `UPDATE tasks SET done = 1;` the very next `GET /tasks` returned every task with `"done": true`, without restarting the server: the API and DB Browser read **the same file**, so there is nothing to sync. The same session is reproducible with `scripts/sql_by_hand.py` (log in [docs/sql-by-hand.txt](docs/sql-by-hand.txt)).
 
-> **DB Browser screenshot:** Open `tasks.db` in DB Browser for SQLite (Browse Data -> `tasks` table) and save the screenshot as `docs/db-browser.png` before final submission. In DB Browser, click **Write Changes** (or `Ctrl+S`) after an `UPDATE` or `DELETE`; until then the change is not saved to the file and the API will not see it.
+![tasks.db open in DB Browser for SQLite, showing the tasks table](docs/db-browser.png)
+
+> In DB Browser, click **Write Changes** (or `Ctrl+S`) after an `UPDATE` or `DELETE`; until then the change is not saved to the file and the API will not see it.
 
 ## Automated tests
 
