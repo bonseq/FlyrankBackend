@@ -92,3 +92,12 @@ def get_task(task_id: int) -> dict | None:
             "SELECT id, title, done FROM tasks WHERE id = ?", (task_id,)
         ).fetchone()
     return _to_task(row) if row else None
+
+
+def create_task(title: str) -> dict:
+    """Insert a new task; SQLite chooses the id."""
+    with connect() as connection:
+        cursor = connection.execute(
+            "INSERT INTO tasks (title, done) VALUES (?, ?)", (title, 0)
+        )
+    return {"id": cursor.lastrowid, "title": title, "done": False}

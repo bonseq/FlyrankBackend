@@ -86,12 +86,8 @@ def get_task(task_id: int):
 
 
 @app.post("/tasks", status_code=201, response_model=Task, summary="Create a task", description="Assigns a new id and done=false. The title must be a non-empty string.")
-async def create_task(body: TaskCreate):
-    global next_id
-    task = {"id": next_id, "title": body.title, "done": False}
-    next_id += 1
-    tasks.append(task)
-    return task
+def create_task(body: TaskCreate):
+    return db.create_task(body.title)
 
 
 @app.put("/tasks/{task_id}", response_model=Task, summary="Update a task", description="Updates title and/or done. Omitted fields keep their value. An empty body returns 400.")
