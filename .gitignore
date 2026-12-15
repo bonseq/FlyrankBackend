@@ -4,3 +4,6 @@ __pycache__/
 *.py[cod]
 .env
 .DS_Store
+# Local SQLite database: created automatically, each clone starts fresh
+tasks.db
+tasks.db-journal

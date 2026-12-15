@@ -4,6 +4,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from database import init_db
 from models import Error, Task, TaskCreate, TaskUpdate
 
 app = FastAPI(
@@ -26,6 +27,9 @@ def custom_openapi():
 
 
 app.openapi = custom_openapi
+
+# Create tasks.db, the tasks table and the three example tasks if they are missing.
+init_db()
 
 tasks = [
     {"id": 1, "title": "Study Python", "done": False},
