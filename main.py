@@ -4,7 +4,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from database import init_db
+import database as db
 from models import Error, Task, TaskCreate, TaskUpdate
 
 app = FastAPI(
@@ -29,7 +29,7 @@ def custom_openapi():
 app.openapi = custom_openapi
 
 # Create tasks.db, the tasks table and the three example tasks if they are missing.
-init_db()
+db.init_db()
 
 tasks = [
     {"id": 1, "title": "Study Python", "done": False},
@@ -51,11 +51,15 @@ async def http_error(request: Request, exc: StarletteHTTPException):
     return JSONResponse({"error": str(exc.detail)}, status_code=exc.status_code)
 
 
+def not_found(task_id: int) -> HTTPException:
+    return HTTPException(status_code=404, detail=f"Task {task_id} not found")
+
+
 def find_task(task_id: int):
     for task in tasks:
         if task["id"] == task_id:
             return task
-    raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+    raise not_found(task_id)
 
 
 @app.get("/", summary="API information", description="Returns the name, the version and the main resource.")
@@ -68,14 +72,17 @@ async def health():
     return {"status": "ok"}
 
 
-@app.get("/tasks", response_model=list[Task], summary="List tasks", description="Returns the tasks stored in memory.")
-async def list_tasks():
-    return tasks
+@app.get("/tasks", response_model=list[Task], summary="List tasks", description="Returns the tasks stored in the SQLite database.")
+def list_tasks():
+    return db.list_tasks()
 
 
 @app.get("/tasks/{task_id}", response_model=Task, summary="Get one task", description="Looks up a task by id; returns 404 if it does not exist.")
-async def get_task(task_id: int):
-    return find_task(task_id)
+def get_task(task_id: int):
+    task = db.get_task(task_id)
+    if task is None:
+        raise not_found(task_id)
+    return task
 
 
 @app.post("/tasks", status_code=201, response_model=Task, summary="Create a task", description="Assigns a new id and done=false. The title must be a non-empty string.")

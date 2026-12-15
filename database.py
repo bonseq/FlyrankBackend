@@ -73,3 +73,22 @@ def init_db() -> None:
                 "INSERT INTO tasks (title, done) VALUES (?, ?)",
                 [(title, int(done)) for title, done in SEED_TASKS],
             )
+
+
+def _to_task(row: sqlite3.Row) -> dict:
+    """Turn a database row into the JSON shape of the API (done 0/1 -> false/true)."""
+    return {"id": row["id"], "title": row["title"], "done": bool(row["done"])}
+
+
+def list_tasks() -> list[dict]:
+    with connect() as connection:
+        rows = connection.execute("SELECT id, title, done FROM tasks ORDER BY id").fetchall()
+    return [_to_task(row) for row in rows]
+
+
+def get_task(task_id: int) -> dict | None:
+    with connect() as connection:
+        row = connection.execute(
+            "SELECT id, title, done FROM tasks WHERE id = ?", (task_id,)
+        ).fetchone()
+    return _to_task(row) if row else None
