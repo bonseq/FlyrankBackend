@@ -1,11 +1,13 @@
-from fastapi import FastAPI, HTTPException, Request, Response
+from typing import Literal
+
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import database as db
-from models import Error, Task, TaskCreate, TaskUpdate
+from models import Error, Task, TaskCreate, TaskStats, TaskUpdate
 
 app = FastAPI(
     title="Task API", version="1.0",
@@ -58,9 +60,28 @@ async def health():
     return {"status": "ok"}
 
 
-@app.get("/tasks", response_model=list[Task], summary="List tasks", description="Returns the tasks stored in the SQLite database.")
-def list_tasks():
-    return db.list_tasks()
+@app.get(
+    "/tasks",
+    response_model=list[Task],
+    summary="List tasks",
+    description="Returns tasks from the SQLite database. Supports optional search, done filter, and alphabetical sorting.",
+)
+def list_tasks(
+    search: str | None = Query(default=None, description="Case-insensitive substring match on task title."),
+    done: bool | None = Query(default=None, description="Filter by completion status (true or false)."),
+    sort: Literal["id", "title"] = Query(default="id", description="Sort order: 'id' (default) or 'title' (alphabetical)."),
+):
+    return db.list_tasks(search=search, done=done, sort=sort)
+
+
+@app.get(
+    "/stats",
+    response_model=TaskStats,
+    summary="Task statistics",
+    description="Returns total, completed and pending task counts computed in SQL with COUNT(*).",
+)
+def get_stats():
+    return db.get_stats()
 
 
 @app.get("/tasks/{task_id}", response_model=Task, summary="Get one task", description="Looks up a task by id; returns 404 if it does not exist.")

@@ -67,6 +67,13 @@ def init_db() -> None:
             )
             """
         )
+        # Indexes speed up filtering by status (WHERE done = ?) and alphabetical sorting.
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_tasks_done ON tasks (done)"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_tasks_title ON tasks (title COLLATE NOCASE)"
+        )
         with transaction(connection):
             (count,) = connection.execute("SELECT COUNT(*) FROM tasks").fetchone()
             if count == 0:
@@ -81,10 +88,54 @@ def _to_task(row: sqlite3.Row) -> dict:
     return {"id": row["id"], "title": row["title"], "done": bool(row["done"])}
 
 
-def list_tasks() -> list[dict]:
+def _escape_like(term: str) -> str:
+    """Escape SQL LIKE wildcards so literal '%' and '_' characters match themselves."""
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def list_tasks(
+    search: str | None = None,
+    done: bool | None = None,
+    sort: str = "id",
+) -> list[dict]:
+    clauses: list[str] = []
+    params: list[object] = []
+
+    if search is not None and search.strip() != "":
+        clauses.append("title LIKE ? ESCAPE '\\'")
+        params.append(f"%{_escape_like(search.strip())}%")
+    if done is not None:
+        clauses.append("done = ?")
+        params.append(int(done))
+
+    order_by = "title COLLATE NOCASE, id" if sort == "title" else "id"
+    sql = "SELECT id, title, done FROM tasks"
+    if clauses:
+        sql += " WHERE " + " AND ".join(clauses)
+    sql += f" ORDER BY {order_by}"
+
     with connect() as connection:
-        rows = connection.execute("SELECT id, title, done FROM tasks ORDER BY id").fetchall()
+        rows = connection.execute(sql, params).fetchall()
     return [_to_task(row) for row in rows]
+
+
+def get_stats() -> dict:
+    """Compute task counts directly in SQL instead of counting rows in Python."""
+    with connect() as connection:
+        row = connection.execute(
+            """
+            SELECT
+                COUNT(*) AS total,
+                COUNT(CASE WHEN done = 1 THEN 1 END) AS completed,
+                COUNT(CASE WHEN done = 0 THEN 1 END) AS pending
+            FROM tasks
+            """
+        ).fetchone()
+    return {
+        "total": row["total"],
+        "completed": row["completed"],
+        "pending": row["pending"],
+    }
 
 
 def get_task(task_id: int) -> dict | None:

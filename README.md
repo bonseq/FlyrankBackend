@@ -59,7 +59,11 @@ CREATE TABLE IF NOT EXISTS tasks (
     title TEXT    NOT NULL,
     done  INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0, 1))
 );
+CREATE INDEX IF NOT EXISTS idx_tasks_done ON tasks (done);
+CREATE INDEX IF NOT EXISTS idx_tasks_title ON tasks (title COLLATE NOCASE);
 ```
+
+- **Why indexes?** An index is a sorted lookup structure (like a book's index) that lets SQLite find matching rows (`WHERE done = ?`) or read them in alphabetical order (`ORDER BY title`) without scanning every row in the table.
 
 - SQLite has no separate boolean type: `done` is stored as `0` / `1` and converted back to `false` / `true` before it is returned as JSON.
 - `AUTOINCREMENT` guarantees that ids are **never reused**, even after deleting the newest task. This keeps the Assignment 1 rule ("ids are not reused").
@@ -107,7 +111,8 @@ A title such as `'); DROP TABLE tasks; --` is stored as plain text. A test check
 |---|---|---|---|---|
 | GET | `/` | Name, version and main resource | 200 | — |
 | GET | `/health` | Server status | 200 | — |
-| GET | `/tasks` | All tasks | 200 | — |
+| GET | `/tasks` | All tasks (optional `?search=`, `?done=`, `?sort=title`) | 200 | 400 invalid query param |
+| GET | `/stats` | Task counts (`total`, `completed`, `pending`) computed in SQL | 200 | — |
 | GET | `/tasks/{task_id}` | One task by id | 200 | 400 invalid id; 404 not found |
 | POST | `/tasks` | Create with `title` | 201 | 400 invalid body |
 | PUT | `/tasks/{task_id}` | Update `title` and/or `done` | 200 | 400 invalid data; 404 not found |
@@ -115,11 +120,28 @@ A title such as `'); DROP TABLE tasks; --` is stored as plain text. A test check
 
 | Endpoint | SQL behind it |
 |---|---|
-| `GET /tasks` | `SELECT id, title, done FROM tasks ORDER BY id` |
+| `GET /tasks` | `SELECT id, title, done FROM tasks [WHERE ...] ORDER BY ...` |
+| `GET /stats` | `SELECT COUNT(*), COUNT(CASE WHEN done = 1 ...), COUNT(CASE WHEN done = 0 ...) FROM tasks` |
 | `GET /tasks/{id}` | `SELECT id, title, done FROM tasks WHERE id = ?` |
 | `POST /tasks` | `INSERT INTO tasks (title, done) VALUES (?, ?)` |
 | `PUT /tasks/{id}` | `SELECT ... WHERE id = ?` then `UPDATE tasks SET title = ?, done = ? WHERE id = ?`, in one transaction |
 | `DELETE /tasks/{id}` | `DELETE FROM tasks WHERE id = ?` (0 rows deleted → 404) |
+
+### Optional SQL extras
+
+All filtering, searching, sorting and counting happen inside SQLite, never in a Python loop:
+
+```bash
+curl -i "http://localhost:8000/tasks?search=python"
+curl -i "http://localhost:8000/tasks?done=true"
+curl -i "http://localhost:8000/tasks?done=false&sort=title"
+curl -i "http://localhost:8000/stats"
+```
+
+- `search` uses `WHERE title LIKE ? ESCAPE '\'` and escapes `%`, `_` and `\` so user input cannot act as an unintended wildcard or SQL injection.
+- `done` uses `WHERE done = ?` (backed by `idx_tasks_done`).
+- `sort=title` uses `ORDER BY title COLLATE NOCASE, id` (backed by `idx_tasks_title`); omitting `sort` keeps the Assignment 1 `ORDER BY id` order.
+- `GET /stats` computes `total`, `completed` and `pending` in one SQL `SELECT COUNT(...)` query.
 
 ### Validation rules (unchanged)
 
@@ -202,6 +224,7 @@ After `UPDATE tasks SET done = 1;` the very next `GET /tasks` returned every tas
 |---|---|
 | `tests/test_contract.py` | The 31 Assignment 1 contract tests, **unchanged**, now running against SQLite |
 | `tests/test_persistence.py` | Database created automatically, seed runs once, data survives a restart, parameterized queries, transactions |
+| `tests/test_extras.py` | SQL `LIKE` search, `done` filter, alphabetical sort, `GET /stats`, and `idx_tasks_done` / `idx_tasks_title` indexes |
 
 Each test gets its own temporary `tasks.db` (through `TASKS_DB_PATH`), so tests never touch your real data. A "restart" in the tests imports the application again as a brand-new module pointing at the same file.
 

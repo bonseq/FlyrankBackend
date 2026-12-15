@@ -7,6 +7,12 @@ class Task(BaseModel):
     done: bool
 
 
+class TaskStats(BaseModel):
+    total: int
+    completed: int
+    pending: int
+
+
 class Error(BaseModel):
     error: str
 
