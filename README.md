@@ -1,22 +1,27 @@
-# Task API — Backend Assignment
+# Task API — now backed by SQLite
 
-To-do list API built with Python and FastAPI. Allows creating, reading, updating, and deleting tasks (CRUD). Stores a list **in-memory only**: it does not use a database or write tasks to files.
+A to-do list API built with Python and FastAPI. It creates, reads, updates and deletes tasks (CRUD).
 
-**Authorship:** implementation and documentation generated with the assistance of Codex at the student's request. The commits record the actual stages of this assisted build; they do not represent independent manual work by the student.
+**Week 3 change:** the tasks no longer live in a Python list. They are stored in a **SQLite database file, `tasks.db`**, so they **survive a server restart**. The endpoints, request bodies, responses and status codes are exactly the same as in Assignment 1 — only the storage layer underneath changed.
 
-## Install and Run
+```text
+Assignment 1:   Client  ->  API  ->  a list in memory
+Assignment 2:   Client  ->  API  ->  SQLite database (tasks.db)
+```
 
-Requirements: Python 3.12 or higher with `venv` and `pip`, and an internet connection to download dependencies. On Ubuntu, if missing: `sudo apt install python3-venv python3-pip`.
+**Authorship:** implementation and documentation were generated with AI assistance at the student's request. The commits record the real stages of this assisted build. The student is expected to review and understand the code before submitting it.
 
-From this repository's folder, run **a single command** on Linux/macOS:
+## Run it — one command
+
+Requirements: Python 3.10+ (tested with 3.12) with `venv` and `pip`. On Ubuntu, if missing: `sudo apt install python3-venv python3-pip`.
 
 ```bash
 bash run.sh
 ```
 
-The script creates `.venv` if it does not exist, installs dependencies, and starts Uvicorn on `http://127.0.0.1:8000` (localhost). Leave that terminal open; `Ctrl+C` stops it. The first run takes longer because it downloads the dependencies.
+The script creates `.venv` if needed, installs the dependencies and starts Uvicorn on http://127.0.0.1:8000. On the first start the app **creates `tasks.db`, the `tasks` table and three example tasks automatically** — there is no manual database setup. `Ctrl+C` stops the server.
 
-You can also set up the environment manually:
+Manual alternative (also works on Windows with `.venv\Scripts\python`):
 
 ```bash
 python3 -m venv .venv
@@ -24,158 +29,197 @@ python3 -m venv .venv
 .venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-On Windows: create the environment with `py -m venv .venv`, install with `.venv\Scripts\python -m pip install -r requirements.txt`, and start with `.venv\Scripts\python -m uvicorn main:app --port 8000`.
+- Swagger UI: http://localhost:8000/docs
+- OpenAPI JSON: http://localhost:8000/openapi.json
 
-## Endpoints
+## Why SQLite?
+
+- **A single file.** The whole database is `tasks.db`. No database server to install, start or configure.
+- **Zero setup and $0.** `sqlite3` ships with Python's standard library, so there is no new dependency.
+- **Survives restarts.** Data is written to disk instead of living in the process's memory.
+- **Real SQL.** The same `SELECT` / `INSERT` / `UPDATE` / `DELETE` used by bigger databases such as PostgreSQL.
+
+SQLite is a great fit for a single-server project like this one. A system with many servers writing at the same time would move to a client/server database such as PostgreSQL — and, thanks to the separate storage layer, the routes would not need to change.
+
+## Where the database lives
+
+| Item | Value |
+|---|---|
+| File | `tasks.db`, next to `main.py` |
+| Created | Automatically on startup, if it does not exist |
+| Git | **Ignored** (`.gitignore`), so every clone starts with a fresh database and the three example tasks |
+| Override | Set `TASKS_DB_PATH=/some/path/tasks.db` (the tests use this to get a temporary database) |
+| Reset | Stop the server, delete `tasks.db`, start again |
+
+Schema created by `database.py`:
+
+```sql
+CREATE TABLE IF NOT EXISTS tasks (
+    id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT    NOT NULL,
+    done  INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0, 1))
+);
+```
+
+- SQLite has no separate boolean type: `done` is stored as `0` / `1` and converted back to `false` / `true` before it is returned as JSON.
+- `AUTOINCREMENT` guarantees that ids are **never reused**, even after deleting the newest task. This keeps the Assignment 1 rule ("ids are not reused").
+- The three example tasks are inserted **only when the table is empty** (`SELECT COUNT(*)` first), wrapped in a single `BEGIN IMMEDIATE` transaction so seeding is all-or-nothing — if an insert fails halfway or two processes start together, you never end up with partial or duplicated seed rows. Restarting never duplicates them. If you delete every task, the next start seeds the examples again.
+
+## How the code is organised
+
+| File | Responsibility |
+|---|---|
+| `main.py` | HTTP layer: routes, status codes, error format. **It contains no SQL.** |
+| `database.py` | Storage layer: connection, schema, seed and every SQL query |
+| `models.py` | Pydantic models: input validation and response shape (unchanged from A1) |
+| `run.sh` | Prepare the environment and start the server with one command |
+| `tests/` | API contract tests (unchanged from A1) and persistence tests |
+| `scripts/` | Real-server checks: curl cycle, restarts, SQL by hand, Swagger |
+| `docs/` | Logs, screenshots and the verification record |
+| `ai-version/` | AI-generated variants kept apart for the "AI vs me" comparisons |
+
+The migration only replaced the body of each route: instead of searching a list, the route calls a function from `database.py`. For example:
+
+```python
+@app.get("/tasks/{task_id}", response_model=Task, ...)
+def get_task(task_id: int):
+    task = db.get_task(task_id)          # SELECT id, title, done FROM tasks WHERE id = ?
+    if task is None:
+        raise not_found(task_id)          # 404 {"error": "Task 7 not found"}
+    return task
+```
+
+The route functions changed from `async def` to `def`. `sqlite3` is blocking, and FastAPI runs plain `def` routes in a thread pool, so a database call never blocks the event loop.
+
+### Safe SQL: parameterized queries only
+
+Every query passes user values separately through `?` placeholders. Nothing typed by a client is ever concatenated into the SQL text:
+
+```python
+connection.execute("UPDATE tasks SET title = ?, done = ? WHERE id = ?", (title, int(done), task_id))
+```
+
+A title such as `'); DROP TABLE tasks; --` is stored as plain text. A test checks exactly that.
+
+## Endpoints (same contract as Assignment 1)
 
 | Method | Path | Function | Success | Errors |
 |---|---|---|---|---|
-| GET | `/` | Name, version, and main resource | 200 | — |
+| GET | `/` | Name, version and main resource | 200 | — |
 | GET | `/health` | Server status | 200 | — |
 | GET | `/tasks` | All tasks | 200 | — |
-| GET | `/tasks/{task_id}` | Single task by id | 200 | 400 invalid id; 404 not found |
+| GET | `/tasks/{task_id}` | One task by id | 200 | 400 invalid id; 404 not found |
 | POST | `/tasks` | Create with `title` | 201 | 400 invalid body |
 | PUT | `/tasks/{task_id}` | Update `title` and/or `done` | 200 | 400 invalid data; 404 not found |
 | DELETE | `/tasks/{task_id}` | Delete | 204, no body | 400 invalid id; 404 not found |
 
-Interactive documentation: [Swagger UI](http://localhost:8000/docs).
-Generated specification: [OpenAPI JSON](http://localhost:8000/openapi.json).
+| Endpoint | SQL behind it |
+|---|---|
+| `GET /tasks` | `SELECT id, title, done FROM tasks ORDER BY id` |
+| `GET /tasks/{id}` | `SELECT id, title, done FROM tasks WHERE id = ?` |
+| `POST /tasks` | `INSERT INTO tasks (title, done) VALUES (?, ?)` |
+| `PUT /tasks/{id}` | `SELECT ... WHERE id = ?` then `UPDATE tasks SET title = ?, done = ? WHERE id = ?`, in one transaction |
+| `DELETE /tasks/{id}` | `DELETE FROM tasks WHERE id = ?` (0 rows deleted → 404) |
 
-### Validation Rules
+### Validation rules (unchanged)
 
-- `POST` requires `{"title": "Buy milk"}`. Assigns an incremental id and `done: false`.
+- `POST` requires `{"title": "Buy milk"}`. The database assigns the id; `done` starts as `false`.
 - `title` must be a string and cannot be empty after trimming leading and trailing spaces.
-- `PUT` accepts `title`, `done`, or both. Omitted fields keep their value. This follows the behavior requested in the assignment for PUT.
-- In PUT, `{"done": true}` is allowed without sending a title; if a title is sent, it must be valid.
-- `done` only accepts the JSON booleans `true` and `false`, not `"true"`, `"false"`, `0`, or `1`.
-- `null`, empty bodies, malformed JSON, and unknown fields are not accepted.
-- Ids are assigned by the server and cannot be modified. They are not reused during runtime.
-- Invalid data: `400` and `{"error": "explanation"}`. Unknown id: `404` and, for example, `{"error": "Task 99 not found"}`.
-- If both the body and the id are invalid at the same time, the body is validated first: it may return 400.
+- `PUT` accepts `title`, `done` or both. Omitted fields keep their value, so `{"done": true}` keeps the title.
+- `done` only accepts the JSON booleans `true` and `false` — not `"true"`, `0` or `1`.
+- `null`, empty bodies, malformed JSON and unknown fields (such as `id`) are rejected.
+- Invalid data: `400` with `{"error": "explanation"}`. Unknown id: `404` with, for example, `{"error": "Task 99 not found"}` — the same message format as Assignment 1.
 
-## Testing in Swagger
+## Try it with curl
 
-1. Open `/docs`, expand `POST /tasks`, and click **Try it out**.
-2. Send `{"title": "Study backend"}` with **Execute**. It should respond 201.
-3. Note the returned `id`; execute `GET /tasks` and verify that it appears.
-4. In `PUT /tasks/{task_id}`, enter that id and send `{"done": true}`. It should respond 200.
-5. In `DELETE /tasks/{task_id}`, enter that id and execute. It should respond 204 with no body.
-6. Query that id with GET: it should respond 404.
-
-Actual screenshot, taken after testing the cycle using Swagger's buttons:
-
-![Swagger UI with all endpoints and an actual 201 response](docs/a1/swagger.png)
-
-Swagger downloads its visual assets from a CDN; the browser needs an internet connection to load them. The local API can run offline once its dependencies are installed.
-
-## Testing with curl
-
-With the server running, use another terminal:
+With the server running, in another terminal:
 
 ```bash
-curl -i http://localhost:8000/health
-curl -i -X POST http://localhost:8000/tasks -H 'Content-Type: application/json' -d '{"title":"Buy milk"}'
 curl -i http://localhost:8000/tasks
+curl -i -X POST http://localhost:8000/tasks -H 'Content-Type: application/json' -d '{"title":"Buy milk"}'
 curl -i -X PUT http://localhost:8000/tasks/4 -H 'Content-Type: application/json' -d '{"done":true}'
 curl -i -X DELETE http://localhost:8000/tasks/4
 curl -i http://localhost:8000/tasks/4
 ```
 
-In the last three commands, replace `4` with the id returned by POST.
-The following is an actual `curl -i` output, also saved in [the full log](docs/a1/curl-output.txt):
+Replace `4` with the id returned by POST. Real output from the SQLite version (full log in [docs/curl-output.txt](docs/curl-output.txt)):
 
 ```http
 HTTP/1.1 201 Created
-date: Sat, 12 Dec 2026 09:36:36 GMT
 server: uvicorn
-content-length: 48
+content-length: 46
 content-type: application/json
 
 {"id":4,"title":"Task from curl","done":false}
 ```
 
-Automated test of the real cycle with curl, with the server running:
+`scripts/check_curl.py` repeats the whole cycle (200, 201, 204, 400, 404) against a running server.
+
+## Proof of persistence
+
+Stop the server after creating a task, start it again and call `GET /tasks`: the task is still there. This is automated with **four real server processes** sharing one temporary database:
 
 ```bash
-.venv/bin/python scripts/check_curl.py
+.venv/bin/python scripts/check_restart.py
 ```
 
-## Automated Tests
+```text
+Run 1: 3 seeded tasks; created task 4 (201)
+Run 2: 4 tasks (no duplicated seed); task still there; marked done (200)
+Run 3: done=true survived the restart; deleted (204)
+Run 4: the deletion survived the restart (404); 3 tasks left
+Persistence confirmed across four real server processes.
+```
+
+In Assignment 1 the same experiment lost the new task, because the list lived in the process's memory.
+
+## SQL by hand (Stage 4)
+
+`tasks.db` can be opened in [DB Browser for SQLite](https://sqlitebrowser.org/) while the API is running. These are the queries run by hand in its **Execute SQL** tab:
+
+```sql
+SELECT * FROM tasks;                -- list every task
+SELECT * FROM tasks WHERE done = 1; -- only completed tasks
+SELECT COUNT(*) FROM tasks;         -- how many tasks are there?
+UPDATE tasks SET done = 1;          -- mark every task completed
+DELETE FROM tasks WHERE done = 1;   -- delete all completed tasks
+```
+
+**Example:** `SELECT * FROM tasks WHERE done = 1;` returned a single row, `(3, 'Read the assignment', 1)` — the only seeded task that starts completed.
+
+After `UPDATE tasks SET done = 1;` the very next `GET /tasks` returned every task with `"done": true`, without restarting the server: the API and DB Browser read **the same file**, so there is nothing to sync. The same session is reproducible with `scripts/sql_by_hand.py` (log in [docs/sql-by-hand.txt](docs/sql-by-hand.txt)).
+
+> **DB Browser screenshot:** Open `tasks.db` in DB Browser for SQLite (Browse Data -> `tasks` table) and save the screenshot as `docs/db-browser.png` before final submission. In DB Browser, click **Write Changes** (or `Ctrl+S`) after an `UPDATE` or `DELETE`; until then the change is not saved to the file and the API will not see it.
+
+## Automated tests
 
 ```bash
 .venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python -m pytest -q
 ```
 
-There are 31 test cases covering the CRUD cycle, HTTP status codes, errors, ids, strict validation, partial updates, no state changes on invalid data, and documentation. Each test case starts with its own in-memory list.
-
-To repeat the browser test (development tools only):
-
-```bash
-.venv/bin/python -m pip install playwright==1.66.0
-.venv/bin/python -m playwright install chromium
-.venv/bin/python scripts/check_swagger.py
-```
-
-This script uses the **Try it out / Execute** controls to perform the operations; it requires the server to be running. It saves `docs/a1/swagger.png` again.
-
-## Experiment: Restarting the Server
-
-A fourth task was created, the process was stopped, and another was started: the new task disappeared and the three initial tasks returned. This happens because the list lives in the process's memory, which is freed upon shutdown; persistence would require a database or other storage, which is out of scope for this assignment.
-
-This can be verified automatically with an isolated server on port 8001:
-
-```bash
-.venv/bin/python scripts/check_restart.py
-```
-
-## Files and Learning
-
-| File | Purpose |
+| File | What it proves |
 |---|---|
-| `main.py` | Application, list, routes, HTTP responses, and error handling |
-| `models.py` | Task structure and input rules with Pydantic |
-| `run.sh` | Prepare and start with a single command |
-| `requirements.txt` | Runtime dependencies |
-| `requirements-dev.txt` | Additional testing dependencies |
-| `tests/` | API contract tests |
-| `scripts/` | Checks with curl, browser, and restart |
-| `docs/` | Screenshots, logs, and verification records |
-| `ai-version/` | Isolated comparison with other AI variants |
+| `tests/test_contract.py` | The 31 Assignment 1 contract tests, **unchanged**, now running against SQLite |
+| `tests/test_persistence.py` | Database created automatically, seed runs once, data survives a restart, parameterized queries, transactions |
 
+Each test gets its own temporary `tasks.db` (through `TASKS_DB_PATH`), so tests never touch your real data. A "restart" in the tests imports the application again as a brand-new module pointing at the same file.
 
-## Delivery Status
+### Why identical tests prove storage is an implementation detail
 
-- Implemented and verified: server, root, health, CRUD, validation, Swagger, screenshot, README, and local commits by stage.
-- The original assignment requires manual stages 0–6 and a student-written prompt. This build is assisted: it does not replace those authorship requirements.
-- The personal reflection and the student's own prompt for stage 7 must be written by the student after understanding and reviewing the code.
+The contract tests only speak HTTP: they send requests and check status codes and JSON. They know nothing about lists or tables. The **same 31 tests passed before (memory) and after (SQLite)**. From the client's point of view nothing changed — which is exactly what "storage is an implementation detail" means. Only `tests/conftest.py` changed, to give every test a clean temporary database.
 
-## AI vs me — Assisted Comparison
+## Assignment 1 history
 
-The first variant is in `ai-version/a1-in-memory/initial.py`. The rematch is in `ai-version/a1-in-memory/main.py`; both remain separate from `main.py` and do not replace it.
+The in-memory version, its AI comparison and its evidence are kept for reference:
 
-With the same 31-test suite, the initial variant passed **1** and failed **30**; the corrected one passed **31 out of 31**. The logs are in [docs/a1/ai-initial-tests.txt](docs/a1/ai-initial-tests.txt) and [docs/a1/ai-rematch-tests.txt](docs/a1/ai-rematch-tests.txt).
-
-| Verified Difference | Initial Variant | Main and Rematch |
-|---|---|---|
-| Missing title | 422 | 400 with JSON error |
-| Empty or whitespace-only title | Accepts it | Rejects it with 400 |
-| Unknown id | `detail` key | `error` key |
-| `PUT {}` | Returns 200 with no changes | Returns 400 |
-| `done: "false"` | Converts string to boolean | Rejects wrong type |
-| Creating after deleting last id | Reuses id | Uses an incremental counter |
-| Documentation | No descriptions, default 422 | Descriptions and actual status codes |
-
-**What turned out better or simpler in the brief variant:** it puts everything in a single file and uses `next(...)` to locate a task without writing an explicit loop. The main version separates models and routes to make learning easier; the rematch keeps that `next` lookup and adds the validations. Fewer lines do not guarantee that rules are met, as the tests show.
-
-**What it ignored or got wrong regarding the first prompt:** the prompt asked for only a title, so silently accepting an extra `done` field does not help catch client errors. It also assumed updating a task could modify nothing and that `null` could replace its values: these are decisions incompatible with the concrete contract we later verified.
-
-**What the first prompt forgot to specify:** the exact 400 code, the `error` key, empty titles, strict types, extra fields, and non-reusable ids. The variant chose FastAPI/Pydantic defaults and calculated `max(id)+1`.
-
-**Rematch:** the second prompt made those rules explicit, and the corrected variant passed the same 31 tests without modifying the main application.
+- [Assignment 1 AI comparison](ai-version/a1-in-memory/AI_VS_ME.md) and its prompts in `ai-version/a1-in-memory/`.
+- Logs, verification record and Swagger screenshot in [docs/a1/](docs/a1/).
 
 ## References
 
-- [FastAPI First Steps](https://fastapi.tiangolo.com/tutorial/first-steps/)
-- [Handling Errors and Validation](https://fastapi.tiangolo.com/tutorial/handling-errors/)
-- [Metadata and Docs](https://fastapi.tiangolo.com/tutorial/metadata/)
+- [Python `sqlite3` documentation](https://docs.python.org/3/library/sqlite3.html)
+- [Appropriate uses for SQLite](https://www.sqlite.org/whentouse.html)
+- [SQLite AUTOINCREMENT](https://www.sqlite.org/autoinc.html)
+- [Bobby Tables — preventing SQL injection](https://bobby-tables.com/python)
+- [FastAPI — concurrency and `async def`](https://fastapi.tiangolo.com/async/)

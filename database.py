@@ -56,8 +56,8 @@ def transaction(connection):
 
 
 def init_db() -> None:
-    """Create the tasks table if missing and seed three tasks only when it is empty."""
-    with connect() as connection, transaction(connection):
+    """Create the tasks table if missing and seed three tasks atomically when empty."""
+    with connect() as connection:
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS tasks (
@@ -67,12 +67,13 @@ def init_db() -> None:
             )
             """
         )
-        (count,) = connection.execute("SELECT COUNT(*) FROM tasks").fetchone()
-        if count == 0:
-            connection.executemany(
-                "INSERT INTO tasks (title, done) VALUES (?, ?)",
-                [(title, int(done)) for title, done in SEED_TASKS],
-            )
+        with transaction(connection):
+            (count,) = connection.execute("SELECT COUNT(*) FROM tasks").fetchone()
+            if count == 0:
+                connection.executemany(
+                    "INSERT INTO tasks (title, done) VALUES (?, ?)",
+                    [(title, int(done)) for title, done in SEED_TASKS],
+                )
 
 
 def _to_task(row: sqlite3.Row) -> dict:
